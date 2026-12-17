@@ -1,0 +1,218 @@
+import { ExternalLink, X } from 'lucide-react';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { daysUntil, fmtDate } from '../lib/dates';
+import { APP_TYPE_LABEL, ssoLabel, textOrUnknown, triLabel } from '../lib/format';
+import { portal } from '../lib/portal';
+import { credStatus, tierOf } from '../scoring';
+import { useAppData } from '../store/AppData';
+import { UNKNOWN, type Owner } from '../types';
+import { Badge, BandBadge, TierBadge, TypeBadge } from './Badge';
+
+export function AppDrawer() {
+  const { allApps, selectedAppId, openApp, now, settings } = useAppData();
+  const app = allApps.find((a) => a.appId === selectedAppId);
+  const closeRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!app) return;
+    closeRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && openApp(null);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [app, openApp]);
+
+  if (!app) return null;
+  const owners = (list: Owner[]) =>
+    list.length === 0 ? <span className="muted">None</span> : (
+      <ul className="space-y-0.5">
+        {list.map((o) => (
+          <li key={o.id} className="flex items-center gap-2">
+            {o.displayName}
+            {o.deleted ? <Badge className="bg-red-100 text-red-800">Deleted</Badge> : o.enabled === false ? <Badge className="bg-red-100 text-red-800">Disabled</Badge> : null}
+          </li>
+        ))}
+      </ul>
+    );
+  const m = app.metadata;
+
+  return (
+    <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+      <button className="absolute inset-0 bg-slate-900/40" aria-label="Close details" onClick={() => openApp(null)} tabIndex={-1} />
+      <div className="relative h-full w-full max-w-2xl overflow-y-auto bg-white shadow-xl dark:bg-slate-900">
+        <div className="sticky top-0 z-10 flex items-start gap-3 border-b border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+          <div className="min-w-0 flex-1">
+            <h2 id="drawer-title" className="truncate text-lg font-semibold">{app.displayName}</h2>
+            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
+              <Badge>{APP_TYPE_LABEL[app.appType]}</Badge>
+              <span className="font-mono muted">{app.appId}</span>
+            </div>
+          </div>
+          <button ref={closeRef} className="btn" onClick={() => openApp(null)} aria-label="Close details"><X className="size-4" /></button>
+        </div>
+
+        <div className="space-y-5 p-4 text-sm">
+          <div className="grid grid-cols-2 gap-3">
+            <div className="card">
+              <div className="text-xs muted">Risk</div>
+              <div className="mt-1"><BandBadge band={app.risk.band} score={app.risk.score} /></div>
+            </div>
+            <div className="card">
+              <div className="text-xs muted">Hygiene (security debt)</div>
+              <div className="mt-1 text-lg font-semibold">
+                {app.hygiene.score}
+                {app.hygiene.rawTotal > app.hygiene.score && <span className="ml-1 text-xs font-normal muted">(raw {app.hygiene.rawTotal}, capped)</span>}
+              </div>
+            </div>
+          </div>
+
+          <Section title="Links">
+            <div className="flex flex-wrap gap-2">
+              {app.spId && <PortalLink href={portal.enterpriseApp(app.spId, app.appId)}>Enterprise app</PortalLink>}
+              {app.appObjectId && <PortalLink href={portal.appRegistration(app.appId)}>App registration</PortalLink>}
+              {app.appObjectId && <PortalLink href={portal.appCredentials(app.appId)}>Certificates & secrets</PortalLink>}
+            </div>
+          </Section>
+
+          <Section title="Risk score breakdown">
+            {app.risk.breakdown.length === 0 ? <p className="muted">No risk factors.</p> : (
+              <table className="w-full">
+                <tbody>
+                  {app.risk.breakdown.map((l, i) => (
+                    <tr key={i} className="border-t border-slate-100 dark:border-slate-800">
+                      <td className="py-1">{l.label}</td>
+                      <td className="py-1 text-right tabular-nums">{l.points > 0 ? '+' : ''}{l.points}</td>
+                    </tr>
+                  ))}
+                  <tr className="border-t border-slate-300 font-semibold dark:border-slate-600">
+                    <td className="py-1">Total (0–100)</td><td className="py-1 text-right">{app.risk.score}</td>
+                  </tr>
+                </tbody>
+              </table>
+            )}
+          </Section>
+
+          <Section title={`Findings and recommended actions (${app.hygiene.findings.length})`}>
+            {app.hygiene.findings.length === 0 ? <p className="muted">No hygiene findings.</p> : (
+              <ul className="space-y-2">
+                {app.hygiene.findings.map((f) => (
+                  <li key={f.id} className="rounded-md border border-slate-200 p-2 dark:border-slate-800">
+                    <div className="flex items-center gap-2">
+                      <span className="font-medium">{f.title}</span>
+                      <span className="ml-auto text-xs tabular-nums muted">+{f.weight}</span>
+                    </div>
+                    <div className="text-xs muted">{f.detail}</div>
+                    <div className="mt-1 flex items-center gap-2 text-xs">
+                      <span>→ {f.recommendation}</span>
+                      {f.portalLink && <PortalLink href={f.portalLink}>Open in Entra</PortalLink>}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Section>
+
+          <Section title="Owners">
+            <div className="grid grid-cols-2 gap-4">
+              <div><div className="label">Technical owners: enterprise app</div>{owners(app.technicalOwners.sp)}</div>
+              <div><div className="label">Technical owners: app registration</div>{owners(app.technicalOwners.app)}</div>
+              <div><div className="label">Business owner (metadata)</div>{textOrUnknown(m.businessOwner)}</div>
+            </div>
+          </Section>
+
+          <Section title="Properties">
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
+              <Prop k="Publisher">{app.publisherName ?? 'Unknown'} {app.verifiedPublisher ? <Badge className="bg-emerald-100 text-emerald-800">Verified</Badge> : <Badge>Unverified</Badge>}</Prop>
+              <Prop k="Sign-in audience">{app.signInAudience ?? 'Unknown'}</Prop>
+              <Prop k="SSO mode">{ssoLabel(app.ssoMode)}</Prop>
+              <Prop k="Assignment required">{app.assignmentRequired ? 'Yes' : 'No (open to tenant)'}</Prop>
+              <Prop k="Assigned users/groups">{app.assignedPrincipals}</Prop>
+              <Prop k="Last sign-in">{app.lastSignIn === UNKNOWN ? 'Unknown' : app.lastSignIn === null ? 'Never' : fmtDate(app.lastSignIn)}</Prop>
+              <Prop k="CA: included">{triLabel(app.ca.included)}</Prop>
+              <Prop k="CA: excluded">{triLabel(app.ca.excluded)}</Prop>
+              <Prop k="MFA via CA">{triLabel(app.ca.mfaEnforced)}</Prop>
+              <Prop k="Directory roles">{app.directoryRoles.length ? app.directoryRoles.map((r) => r.roleName).join(', ') : 'None'}</Prop>
+            </dl>
+          </Section>
+
+          <Section title={`Permissions (${app.permissions.length})`}>
+            {app.permissions.length === 0 ? <p className="muted">None.</p> : (
+              <table className="w-full">
+                <thead className="text-left text-xs muted"><tr><th className="py-1">Permission</th><th>Resource</th><th>Type</th><th>Consent</th><th>Tier</th></tr></thead>
+                <tbody>
+                  {app.permissions.map((p, i) => (
+                    <tr key={i} className="border-t border-slate-100 dark:border-slate-800">
+                      <td className="py-1 font-mono text-xs">{p.value}</td>
+                      <td className="text-xs">{p.resourceName}</td>
+                      <td><TypeBadge type={p.type} /></td>
+                      <td className="text-xs">{p.consent === 'admin' ? 'Admin (tenant)' : `User${p.userConsentCount ? ` (${p.userConsentCount})` : ''}`}</td>
+                      <td><TierBadge tier={tierOf(p.value, settings.scoring.tiers)} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </Section>
+
+          <Section title={`Credentials (${app.credentials.length})`}>
+            {app.credentials.length === 0 ? <p className="muted">None.</p> : (
+              <table className="w-full">
+                <thead className="text-left text-xs muted"><tr><th className="py-1">Type</th><th>Usage</th><th>Expires</th><th>Days left</th><th>Status</th></tr></thead>
+                <tbody>
+                  {app.credentials.map((c) => {
+                    const s = credStatus(c, now);
+                    return (
+                      <tr key={c.id} className="border-t border-slate-100 dark:border-slate-800">
+                        <td className="py-1">{c.kind === 'certificate' ? 'Certificate' : 'Secret'}{c.isActiveSigningCert && <Badge className="ml-1">Active signing</Badge>}</td>
+                        <td className="text-xs">{c.usage === 'samlSigning' ? 'SAML signing' : c.usage === 'clientAuth' ? 'Client auth' : 'Other'}</td>
+                        <td>{fmtDate(c.end)}</td>
+                        <td className="tabular-nums">{daysUntil(c.end, now)}</td>
+                        <td><Badge className={s === 'expired' ? 'bg-red-100 text-red-800' : s === 'ok' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}>{s === 'expired' ? 'Expired' : s === 'expiring30' ? '< 30 days' : s === 'expiring90' ? '< 90 days' : 'OK'}</Badge></td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
+          </Section>
+
+          <Section title="Metadata (local)">
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
+              <Prop k="Business criticality">{textOrUnknown(m.criticality)}</Prop>
+              <Prop k="Internet-facing">{triLabel(m.internetFacing)}</Prop>
+              <Prop k="Documented">{triLabel(m.documented)}</Prop>
+              <Prop k="SSO-capable">{triLabel(m.ssoCapable)}</Prop>
+              <Prop k="Last review">{m.lastReview === UNKNOWN ? 'Unknown' : fmtDate(m.lastReview)}</Prop>
+            </dl>
+            <p className="mt-2 text-xs muted">Editing metadata arrives in phase 5.</p>
+          </Section>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section>
+      <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide muted">{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+function Prop({ k, children }: { k: string; children: ReactNode }) {
+  return (
+    <div>
+      <dt className="text-xs muted">{k}</dt>
+      <dd>{children}</dd>
+    </div>
+  );
+}
+
+function PortalLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-blue-600 hover:underline dark:text-blue-400">
+      {children} <ExternalLink className="size-3" aria-hidden />
+    </a>
+  );
+}
