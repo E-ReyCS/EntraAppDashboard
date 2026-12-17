@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { redirectUri } from '../../auth/msal';
 import { BASE_SCOPES, OPTIONAL_SCOPES } from '../../config/scopes';
 import { DEFAULT_SCORING, type ScoringConfig, type TierMap } from '../../config/defaults';
 import { useAppData } from '../../store/AppData';
@@ -58,7 +59,6 @@ export function SettingsPage() {
       <Card title="Tenant connection">
         <p className="mb-3 text-sm muted">
           Register a single-page application in your own tenant, then paste its IDs here. They're stored only in this browser (localStorage).
-          Sign-in arrives in phase 3.
         </p>
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
@@ -74,6 +74,10 @@ export function SettingsPage() {
         <div className="mt-3 flex items-center gap-2">
           <button className="btn-primary" disabled={!idsValid} onClick={saveTenant}>Save</button>
           {saved && <span className="text-sm text-emerald-600" role="status">Saved</span>}
+        </div>
+        <div className="mt-4 text-sm">
+          <div className="label">Redirect URI to register (platform: Single-page application)</div>
+          <code className="block rounded bg-slate-100 px-2 py-1 text-xs dark:bg-slate-800">{redirectUri()}</code>
         </div>
         <div className="mt-4 text-sm">
           <div className="label">Delegated permissions to add to the app registration</div>

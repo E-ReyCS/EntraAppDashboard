@@ -1,0 +1,84 @@
+import { describe, expect, it } from 'vitest';
+import { GraphClient } from '../graph/client';
+import { normalizeTenant } from '../normalize';
+import { collectTenant } from './index';
+
+const TENANT = 'aaaaaaaa-0000-4000-8000-000000000000';
+
+function json(status: number, body: unknown) {
+  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+}
+
+/** Fake Graph: routes by path; CA and sign-ins can be forced to 403. */
+function fakeGraph(opts: { caForbidden?: boolean; signInsForbidden?: boolean } = {}) {
+  const calls: string[] = [];
+  const fetchImpl = (async (input: string, init?: RequestInit) => {
+    const url = new URL(input);
+    const path = url.pathname;
+    calls.push(`${init?.method ?? 'GET'} ${path}`);
+    if (init?.method === 'POST' && path === '/v1.0/$batch') {
+      const { requests } = JSON.parse(String(init.body)) as { requests: { id: string; url: string }[] };
+      return json(200, { responses: requests.map((r) => {
+        if (r.url.includes('/owners')) return { id: r.id, status: 200, body: { value: r.id === 'sp:sp-a' ? [{ id: 'u1', displayName: 'Owner', accountEnabled: true }] : [] } };
+        if (r.url.includes('/appRoleAssignments')) return { id: r.id, status: 200, body: { value: r.id === 'sp-a' ? [{ id: 'x', appRoleId: 'role-1', principalId: 'sp-a', resourceId: 'sp-graph' }] : [] } };
+        if (r.url.includes('/appRoleAssignedTo')) return { id: r.id, status: 200, body: { value: [{ id: '1' }, { id: '2' }] } };
+        return { id: r.id, status: 404, body: { error: { code: 'NotFound' } } };
+      }) });
+    }
+    if (path === '/v1.0/servicePrincipals') {
+      // Two pages to exercise paging.
+      if (!url.searchParams.has('$skiptoken')) {
+        return json(200, {
+          value: [{ id: 'sp-graph', appId: '00000003-0000-0000-c000-000000000000', displayName: 'Microsoft Graph', appOwnerOrganizationId: 'f8cdef31-a31e-4b4a-93e4-5f571e91255a', appRoles: [{ id: 'role-1', value: 'Directory.ReadWrite.All' }] }],
+          '@odata.nextLink': 'https://graph.microsoft.com/v1.0/servicePrincipals?$skiptoken=2',
+        });
+      }
+      return json(200, { value: [
+        { id: 'sp-a', appId: 'app-a', displayName: 'App A', appOwnerOrganizationId: TENANT },
+        { id: 'sp-mi', appId: 'app-mi', displayName: 'Identity', servicePrincipalType: 'ManagedIdentity', appOwnerOrganizationId: TENANT },
+      ] });
+    }
+    if (path === '/v1.0/applications') return json(200, { value: [{ id: 'obj-a', appId: 'app-a', displayName: 'App A' }] });
+    if (path === '/v1.0/oauth2PermissionGrants') return json(200, { value: [] });
+    if (path === '/v1.0/roleManagement/directory/roleAssignments') return json(200, { value: [] });
+    if (path === '/v1.0/roleManagement/directory/roleDefinitions') return json(200, { value: [] });
+    if (path === '/beta/reports/servicePrincipalSignInActivities') {
+      return opts.signInsForbidden ? json(403, { error: { code: 'Authentication_RequestFromNonPremiumTenantOrB2CTenant' } }) : json(200, { value: [] });
+    }
+    if (path === '/v1.0/identity/conditionalAccess/policies') return opts.caForbidden ? json(403, { error: { code: 'AccessDenied' } }) : json(200, { value: [] });
+    if (path === '/v1.0/auditLogs/provisioning') return json(200, { value: [] });
+    return json(404, {});
+  }) as unknown as typeof fetch;
+  return { client: new GraphClient({ getToken: async () => 't', fetchImpl, sleep: async () => {} }), calls };
+}
+
+describe('collectTenant', () => {
+  it('collects every source, pages, batches and normalizes', async () => {
+    const { client, calls } = fakeGraph();
+    const steps: string[] = [];
+    const res = await collectTenant(client, TENANT, (p) => steps.push(p.step));
+    expect(res.warnings).toEqual([]);
+    expect(res.availability).toEqual({ signInActivity: true, conditionalAccess: true, provisioning: true, metadata: false });
+    // Managed identity filtered out; Microsoft first-party skipped for per-app calls.
+    expect(res.raw.servicePrincipals.map((s) => s.id)).toEqual(['sp-graph', 'sp-a']);
+    expect(calls.every((c) => !c.startsWith('POST') || c === 'POST /v1.0/$batch')).toBe(true);
+    expect(steps).toContain('Owners');
+    const { apps } = normalizeTenant(res.raw);
+    const a = apps.find((x) => x.appId === 'app-a')!;
+    expect(a.technicalOwners.sp.map((o) => o.displayName)).toEqual(['Owner']);
+    expect(a.permissions[0]).toMatchObject({ value: 'Directory.ReadWrite.All', type: 'application' });
+    expect(a.assignedPrincipals).toBe(2);
+  });
+
+  it('keeps going when Conditional Access and sign-in activity are forbidden', async () => {
+    const { client } = fakeGraph({ caForbidden: true, signInsForbidden: true });
+    const res = await collectTenant(client, TENANT);
+    expect(res.availability.conditionalAccess).toBe(false);
+    expect(res.availability.signInActivity).toBe(false);
+    expect(res.warnings).toHaveLength(2);
+    expect(res.warnings.join(' ')).toMatch(/Policy\.Read\.All/);
+    expect(res.warnings.join(' ')).toMatch(/AuditLog\.Read\.All/);
+    const { apps } = normalizeTenant(res.raw);
+    expect(apps.find((x) => x.appId === 'app-a')!.lastSignIn).toBe('unknown');
+  });
+});

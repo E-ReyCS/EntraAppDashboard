@@ -1,4 +1,4 @@
-import { Menu, Moon, RefreshCw, Sun, X } from 'lucide-react';
+import { LogIn, LogOut, Menu, Moon, RefreshCw, Sun, X } from 'lucide-react';
 import { useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import clsx from 'clsx';
@@ -6,9 +6,11 @@ import { AppDrawer } from '../components/AppDrawer';
 import { useAppData } from '../store/AppData';
 import { APP_ICON, NAV } from './nav';
 import { NoData } from './NoData';
+import { StatusBanners } from './StatusBanners';
 
 export function Layout() {
-  const { dataset, refresh, settings, updateSettings } = useAppData();
+  const { dataset, refresh, settings, updateSettings, account, signIn, signOut, collecting } = useAppData();
+  const configured = !!(settings.clientId && settings.tenantId);
   const [navOpen, setNavOpen] = useState(false);
   const Icon = APP_ICON;
   const dark = document.documentElement.classList.contains('dark');
@@ -64,6 +66,7 @@ export function Layout() {
             Demo mode: synthetic data for ~150 made-up apps. No tenant is connected.
           </div>
         )}
+        <StatusBanners />
         <header className="flex h-14 items-center gap-3 border-b border-slate-200 bg-white px-4 dark:border-slate-800 dark:bg-slate-900">
           <button className="lg:hidden" onClick={() => setNavOpen(true)} aria-label="Open navigation">
             <Menu className="size-5" />
@@ -80,7 +83,15 @@ export function Layout() {
               />
               Hide Microsoft first-party
             </label>
-            <button className="btn" onClick={refresh} disabled={!dataset}>
+            {account ? (
+              <span className="hidden items-center gap-2 text-sm md:flex">
+                <span className="max-w-48 truncate" title={account.username}>{account.name}</span>
+                <button className="btn" onClick={signOut}><LogOut className="size-4" aria-hidden /> Sign out</button>
+              </span>
+            ) : configured ? (
+              <button className="btn-primary" onClick={signIn}><LogIn className="size-4" aria-hidden /> Sign in</button>
+            ) : null}
+            <button className="btn" onClick={refresh} disabled={!dataset || !!collecting}>
               <RefreshCw className="size-4" aria-hidden /> Refresh
             </button>
             <button

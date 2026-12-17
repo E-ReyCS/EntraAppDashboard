@@ -13,6 +13,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@azure/msal-browser": "^5.31.2",
     "@tanstack/react-table": "^8.21.3",
     "clsx": "^2.1.1",
     "lucide-react": "^1.93.0",

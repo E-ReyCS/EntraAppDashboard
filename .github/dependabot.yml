@@ -7,6 +7,10 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # v9 rewrote the API; upgrade deliberately, not via Dependabot.
+      - dependency-name: '@tanstack/react-table'
+        update-types: ['version-update:semver-major']
   - package-ecosystem: github-actions
     directory: /
     schedule:
