@@ -10,7 +10,6 @@ export interface NavItem {
   path: string;
   label: string;
   icon: LucideIcon;
-  phase?: number; // phase that fills the section in; undefined = available now
 }
 
 export const NAV: NavItem[] = [
@@ -24,7 +23,7 @@ export const NAV: NavItem[] = [
   { id: 'ownership', path: '/ownership', label: 'Ownership & Governance', icon: Users },
   { id: 'vendors', path: '/vendors', label: 'Third-Party / Vendors', icon: Building2 },
   { id: 'modernization', path: '/modernization', label: 'Modernization', icon: Rocket },
-  { id: 'reports', path: '/reports', label: 'Reports', icon: FileBarChart, phase: 5 },
+  { id: 'reports', path: '/reports', label: 'Reports', icon: FileBarChart },
   { id: 'settings', path: '/settings', label: 'Settings', icon: SettingsIcon },
 ];
 

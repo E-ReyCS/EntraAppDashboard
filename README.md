@@ -2,7 +2,7 @@
 
 A browser-only, read-only dashboard for the security posture of Microsoft Entra enterprise apps and app registrations.
 
-**Status:** Phase 4 of 6. All sections except Reports work in demo mode and on a live tenant. Reports, metadata editing and trend snapshots come in phase 5.
+**Status:** Phase 5 of 6. All sections work in demo mode and on a live tenant, including local metadata editing (IndexedDB), JSON/CSV metadata import and export, optional custom security attribute mapping, trend snapshots and in-browser reports (PDF, PPTX, XLSX, CSV). Phase 6 adds full docs and an accessibility pass.
 
 ## Connect your tenant (short version)
 

@@ -157,6 +157,8 @@ export interface Dataset {
   audits?: AuditEvent[] | null;
   /** Failed provisioning events, last 7 days. null = unavailable. */
   provisioningEvents?: ProvisioningEventRec[] | null;
+  /** Raw custom security attribute values per app (optional feature). */
+  csa?: { appId: string; customSecurityAttributes?: Record<string, Record<string, unknown> | null> | null }[];
 }
 
 export type AuditKind = 'newApp' | 'consent' | 'owner' | 'credential' | 'other';

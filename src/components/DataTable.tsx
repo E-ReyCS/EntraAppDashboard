@@ -12,6 +12,7 @@ import {
 import { ArrowDown, ArrowUp, ArrowUpDown, Columns3, Download } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { downloadCsv } from '../lib/csv';
+import { downloadBlob } from '../lib/download';
 
 export interface DataTableProps<T> {
   data: T[];
@@ -53,17 +54,34 @@ export function DataTable<T>({
     sortDescFirst: false,
   });
 
-  const exportCsv = () => {
+  const exportRows = () => {
     const cols = table.getVisibleLeafColumns().filter((c) => c.id !== 'actions');
     const header = cols.map((c) => (typeof c.columnDef.header === 'string' ? c.columnDef.header : c.id));
     const rows = table.getSortedRowModel().rows.filter((r) => table.getFilteredRowModel().rowsById[r.id]).map((r) =>
       cols.map((c) => {
         const meta = c.columnDef.meta as { csv?: (row: T) => unknown } | undefined;
         const v = meta?.csv ? meta.csv(r.original) : r.getValue(c.id);
-        return v === null || v === undefined ? '' : String(v);
+        return v === null || v === undefined ? '' : typeof v === 'number' ? v : String(v);
       }),
     );
-    downloadCsv(`${exportName ?? 'export'}.csv`, [header, ...rows]);
+    return { header, rows };
+  };
+  const exportCsv = () => {
+    const { header, rows } = exportRows();
+    downloadCsv(`${exportName ?? 'export'}.csv`, [header, ...rows.map((r) => r.map(String))]);
+  };
+  const [xlsxBusy, setXlsxBusy] = useState(false);
+  const exportXlsx = async () => {
+    setXlsxBusy(true);
+    try {
+      const { header, rows } = exportRows();
+      const { sheetsToXlsx } = await import('../reports/writers');
+      const name = exportName ?? 'export';
+      const blob = await sheetsToXlsx([{ name: name.replace(/^entra-apps-/, '').slice(0, 31), title: name, columns: header.map((h) => ({ header: h })), rows }], '');
+      downloadBlob(`${name}.xlsx`, blob);
+    } finally {
+      setXlsxBusy(false);
+    }
   };
 
   const filteredCount = table.getFilteredRowModel().rows.length;
@@ -87,6 +105,11 @@ export function DataTable<T>({
           {exportName && (
             <button className="btn" onClick={exportCsv}>
               <Download className="size-4" aria-hidden /> CSV
+            </button>
+          )}
+          {exportName && (
+            <button className="btn" onClick={() => void exportXlsx()} disabled={xlsxBusy}>
+              <Download className="size-4" aria-hidden /> XLSX
             </button>
           )}
           {showCols && (

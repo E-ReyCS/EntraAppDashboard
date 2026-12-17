@@ -1,11 +1,9 @@
 import { HashRouter, Route, Routes } from 'react-router-dom';
 import { AppDataProvider } from '../store/AppData';
 import { Layout } from './Layout';
-import { NAV } from './nav';
 import { Overview } from '../sections/overview/Overview';
 import { Inventory } from '../sections/inventory/Inventory';
 import { SettingsPage } from '../sections/settings/SettingsPage';
-import { Placeholder } from '../sections/Placeholder';
 import { Credentials } from '../sections/credentials/Credentials';
 import { Permissions } from '../sections/permissions/Permissions';
 import { Stale } from '../sections/stale/Stale';
@@ -14,6 +12,7 @@ import { SsoHealth } from '../sections/sso/SsoHealth';
 import { Provisioning } from '../sections/provisioning/Provisioning';
 import { Vendors } from '../sections/vendors/Vendors';
 import { Modernization } from '../sections/modernization/Modernization';
+import { Reports } from '../sections/reports/Reports';
 
 export function App() {
   return (
@@ -32,9 +31,7 @@ export function App() {
             <Route path="vendors" element={<Vendors />} />
             <Route path="modernization" element={<Modernization />} />
             <Route path="settings" element={<SettingsPage />} />
-            {NAV.filter((n) => n.phase).map((n) => (
-              <Route key={n.id} path={n.path.slice(1)} element={<Placeholder item={n} />} />
-            ))}
+            <Route path="reports" element={<Reports />} />
             <Route path="*" element={<Overview />} />
           </Route>
         </Routes>

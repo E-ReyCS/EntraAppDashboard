@@ -3,6 +3,7 @@ import { redirectUri } from '../../auth/msal';
 import { BASE_SCOPES, OPTIONAL_SCOPES } from '../../config/scopes';
 import { DEFAULT_SCORING, type ScoringConfig, type TierMap } from '../../config/defaults';
 import { useAppData } from '../../store/AppData';
+import { LocalDataSettings } from './LocalDataSettings';
 
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -111,6 +112,8 @@ export function SettingsPage() {
         </div>
       </Card>
 
+      <LocalDataSettings Card={Card} />
+
       <Card title="Posture score weights" action={<span className={`text-xs ${postureTotal === 100 ? 'muted' : 'text-amber-600'}`}>Total {postureTotal} (normalized to 100)</span>}>
         <WeightGrid values={settings.scoring.posture} onChange={(k, v) => setScoring('posture', k, v)} />
       </Card>
@@ -142,7 +145,6 @@ export function SettingsPage() {
       <div className="flex gap-2">
         <button className="btn" onClick={resetScoring}>Reset all scoring to defaults</button>
       </div>
-      <p className="text-xs muted">Metadata import/export arrives in phase 5.</p>
     </div>
   );
 }
