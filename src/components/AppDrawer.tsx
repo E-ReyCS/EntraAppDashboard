@@ -14,13 +14,28 @@ export function AppDrawer() {
   const app = allApps.find((a) => a.appId === selectedAppId);
   const closeRef = useRef<HTMLButtonElement>(null);
 
+  const panelRef = useRef<HTMLDivElement>(null);
+  const isOpen = !!app;
   useEffect(() => {
-    if (!app) return;
+    if (!isOpen) return;
+    // Remember what had focus, move focus into the dialog, keep Tab inside it, and restore on close.
+    const previous = document.activeElement as HTMLElement | null;
     closeRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && openApp(null);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { openApp(null); return; }
+      if (e.key !== 'Tab' || !panelRef.current) return;
+      const items = panelRef.current.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])');
+      const first = items[0], last = items[items.length - 1];
+      if (!first || !last) return;
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [app, openApp]);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      previous?.focus?.();
+    };
+  }, [isOpen, openApp]);
 
   if (!app) return null;
   const owners = (list: Owner[]) =>
@@ -39,7 +54,7 @@ export function AppDrawer() {
   return (
     <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
       <button className="absolute inset-0 bg-slate-900/40" aria-label="Close details" onClick={() => openApp(null)} tabIndex={-1} />
-      <div className="relative h-full w-full max-w-2xl overflow-y-auto bg-white shadow-xl dark:bg-slate-900">
+      <div ref={panelRef} className="relative h-full w-full max-w-2xl overflow-y-auto bg-white shadow-xl dark:bg-slate-900">
         <div className="sticky top-0 z-10 flex items-start gap-3 border-b border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
           <div className="min-w-0 flex-1">
             <h2 id="drawer-title" className="truncate text-lg font-semibold">{app.displayName}</h2>

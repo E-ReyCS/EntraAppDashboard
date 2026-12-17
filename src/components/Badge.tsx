@@ -21,7 +21,7 @@ export function TierBadge({ tier }: { tier: PermTier | null }) {
 }
 
 export function UnknownBadge() {
-  return <Badge className="bg-slate-100 italic text-slate-500 dark:bg-slate-800 dark:text-slate-400">Unknown</Badge>;
+  return <Badge className="bg-slate-100 italic text-slate-600 dark:bg-slate-800 dark:text-slate-300">Unknown</Badge>;
 }
 
 export function TypeBadge({ type }: { type: 'application' | 'delegated' }) {
