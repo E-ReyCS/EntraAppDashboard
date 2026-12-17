@@ -9,7 +9,7 @@ export function TrendChart({ snapshots, height = 180 }: { snapshots: Snapshot[];
     <figure>
       <div style={{ height }} aria-hidden>
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={data} margin={{ top: 8, right: 12, bottom: 0, left: -16 }}>
+          <LineChart accessibilityLayer={false} data={data} margin={{ top: 8, right: 12, bottom: 0, left: -16 }}>
             <CartesianGrid vertical={false} stroke="currentColor" strokeOpacity={0.12} />
             <XAxis dataKey="date" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: 'currentColor' }} tickFormatter={(d: string) => d.slice(5)} minTickGap={24} />
             <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: 'currentColor' }} />

@@ -20,6 +20,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      # Re-running an old run would publish old code over the current site. Only deploy the tip of main.
+      - name: Only deploy the latest main commit
+        run: |
+          latest=$(git ls-remote origin refs/heads/main | cut -f1)
+          if [ "$latest" != "$GITHUB_SHA" ]; then
+            echo "::error::This run is for ${GITHUB_SHA::7}, but main is now at ${latest::7}. Skipping so an old build doesn't replace the live site. Run the workflow on main instead."
+            exit 1
+          fi
       - uses: actions/setup-node@v7
         with:
           node-version: 22

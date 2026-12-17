@@ -25,7 +25,7 @@ export function Chips({ options, value, onChange, label }: {
             )}
           >
             {o.label}
-            {o.count !== undefined && <span className={clsx('ml-1.5 tabular-nums', on ? 'text-blue-100' : 'muted')}>{o.count}</span>}
+            {o.count !== undefined && <span className={clsx('ml-1.5 tabular-nums', on ? 'text-white' : 'muted')}>{o.count}</span>}
           </button>
         );
       })}

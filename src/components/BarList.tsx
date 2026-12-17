@@ -12,7 +12,7 @@ export function BarList({ data, title, onSelect }: { data: BarDatum[]; title: st
     <figure>
       <div style={{ height }} aria-hidden>
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={data} layout="vertical" margin={{ top: 4, right: 40, bottom: 4, left: 4 }} barCategoryGap={6}>
+          <BarChart accessibilityLayer={false} data={data} layout="vertical" margin={{ top: 4, right: 40, bottom: 4, left: 4 }} barCategoryGap={6}>
             <XAxis type="number" hide allowDecimals={false} />
             <YAxis type="category" dataKey="label" width={120} tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: 'currentColor' }} />
             <Tooltip cursor={{ fill: 'rgba(100,116,139,0.12)' }} formatter={(v) => [String(v), 'Apps']} contentStyle={{ fontSize: 12 }} />

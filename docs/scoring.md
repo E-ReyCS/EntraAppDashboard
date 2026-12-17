@@ -1,0 +1,116 @@
+# Scoring
+
+The dashboard computes three scores. Every weight below is a default. You can change them in **Settings**, and they're stored in your browser (localStorage).
+
+| Score | Scope | Range | Question it answers |
+|---|---|---|---|
+| **Risk** | per app | 0–100 | Could this app hurt the business if it were abused? |
+| **Hygiene** (security debt) | per app | 0–100 (capped) | How much cleanup does this app need? |
+| **Posture** | tenant | 0–100 | How well governed is the app estate overall? Higher is better. |
+
+Risk and hygiene are deliberately separate. An unused app is attack surface to clean up, but on its own it isn't high risk, so stale apps raise hygiene, not risk.
+
+## Unknown values
+
+When a value can't be read (no data source, no permission, metadata not entered), it shows as **Unknown**. Unknown is never treated as passing:
+
+- In **posture**, a per-app Unknown counts as failing.
+- In **hygiene**, missing metadata (business owner, review date) raises the finding.
+- If a **whole data source** is missing for the tenant (for example Conditional Access with no P1 licence or no permission), the posture components that depend on it become **n/a** and their weight is spread across the others. A banner says so.
+
+## Permission tiers
+
+Each permission falls into one tier. The app's **top tier** is the highest tier among its permissions. You can edit the tiers as JSON in Settings.
+
+| Tier | Meaning | Default permissions |
+|---|---|---|
+| Critical | Can take over or break things | `Directory.ReadWrite.All`, `RoleManagement.ReadWrite.Directory`, `AppRoleAssignment.ReadWrite.All`, `Application.ReadWrite.All`, `User.ReadWrite.All`, `Group.ReadWrite.All`, `Policy.ReadWrite.ConditionalAccess`, Exchange `full_access_as_app` |
+| High | Can leak or change data broadly | `Mail.ReadWrite`, `Mail.Send`, `Files.ReadWrite.All`, `Sites.ReadWrite.All`, `Sites.FullControl.All` |
+| Sensitive | Can read sensitive data | `Mail.Read`, `Files.Read.All`, `Sites.Read.All`, `Calendars.Read`, `User.Read.All`, `Directory.Read.All`, `AuditLog.Read.All` |
+| Other | Everything else | |
+
+## Risk score
+
+The base comes from the top tier. Modifiers then add or subtract points, and the result is clamped to 0–100. The brief didn't define point values, so these defaults are a proposal, which was approved for the first release.
+
+| Factor | Points |
+|---|---|
+| Base: Critical-tier permission | 60 |
+| Base: High-tier permission | 40 |
+| Base: Sensitive-tier permission | 20 |
+| A top-tier permission is **application** type (works with nobody signed in) | +15 |
+| Tenant-wide admin consent on a High or Critical permission | +5 |
+| Holds a directory role | +15 |
+| Holds a **privileged** directory role (instead of the line above) | +25 |
+| Unverified publisher on a third-party app | +10 |
+| User-consented (not admin-reviewed) High or Critical delegated permission | +10 |
+| Open to the whole tenant (no assignment required) with Sensitive or higher permissions | +5 |
+| Owner privilege-escalation path: High or Critical application permission and at least one active owner, who could add a credential | +10 |
+| Floor: any directory role holder scores at least | 40 |
+| No sign-ins in 90+ days (only when sign-in data is available) | −10 (never below 0) |
+
+Privileged roles come from Graph's `isPrivileged` flag, with a fallback list of well-known role template IDs.
+
+**Bands:** 0–25 Low · 26–50 Medium · 51–75 High · 76–100 Critical.
+
+The app detail panel shows the full breakdown for each app.
+
+## Hygiene score
+
+Hygiene is the sum of the findings below, capped at 100. The raw total is kept and shown when it's over the cap. Microsoft first-party apps skip ownership and review findings.
+
+| Finding | Points | Condition |
+|---|---|---|
+| No technical owner | 25 | No owners on the enterprise app or app registration |
+| Disabled or deleted owner | 20 | An owner account is disabled or deleted (only when there are owners) |
+| No business owner | 15 | Metadata business owner is missing or Unknown |
+| No SSO | 20 | Interactive app using password SSO or none, unless marked "not SSO-capable" |
+| No MFA via Conditional Access | 20 | Interactive app where CA doesn't enforce MFA (needs CA data) |
+| Not covered by Conditional Access | 15 | Interactive app not included in, or excluded from, CA (needs CA data) |
+| Expired credential | 20 | At least one expired certificate or secret |
+| Credential expiring in under 30 days | 15 | Only the worst expiry counts; these three don't stack |
+| Credential expiring in under 90 days | 10 | |
+| Uses client secrets | 5 | Any client secret |
+| Secret lifetime over 1 year | 5 | |
+| More than 2 active credentials | 5 | |
+| Admin consent granted | 15 | Admin consent on a Sensitive or higher permission |
+| High or Critical permission | 25 | Top tier is High or Critical |
+| Stale | 10 | No sign-ins in 90+ days (needs sign-in data) |
+| Dead app | 10 | Assignment required but nobody assigned |
+| Open to tenant | 5 | Interactive app with no assignment required |
+| Open to tenant with sensitive permissions | 15 | As above with Sensitive or higher permissions (replaces the 5) |
+| No review in 12 months | 15 | Metadata review date missing or older than 365 days |
+
+These weights add up quickly, so many risky apps reach the 100 cap. Sort by the raw total, or lower the weights in Settings, if you need more spread.
+
+## Posture score
+
+Posture is a weighted average of pass rates, excluding Microsoft first-party apps. Components marked *interactive* only count apps that users sign in to.
+
+| Component | Weight | An app passes when |
+|---|---|---|
+| Ownership coverage | 20 | It has an active technical owner **and** a business owner |
+| SSO adoption | 20 | *Interactive:* it uses SAML, OIDC or linked SSO (apps marked "not SSO-capable" are skipped) |
+| MFA coverage | 15 | *Interactive:* Conditional Access enforces MFA |
+| CA coverage | 15 | *Interactive:* it's included in Conditional Access and not excluded |
+| Permission risk | 15 | Its risk score is 50 or less |
+| Credential hygiene | 10 | No credential expired or expiring within 30 days |
+| Governance reviews | 5 | Reviewed in the last 365 days |
+
+`score = Σ (pass rate × weight) / Σ weight of available components`, rounded. If the weights you set don't add up to 100, they're normalized.
+
+## Modernization priority
+
+Apps with users that lack SSO, MFA or CA coverage get priority points:
+
+- Users: 500 or more +2, 100 or more +1
+- Criticality (metadata): high or critical +2, medium +1
+- Top permission tier: High or Critical +2, Sensitive +1
+- Internet-facing (metadata): +1
+- Two or more gaps: +1
+
+4 or more points is **P1**, 2–3 is **P2**, and below that is **P3**. The list is sorted by users, then criticality, then tier, then internet-facing. "Score reduction" is the hygiene points that fixing every gap would remove.
+
+## Trend snapshots
+
+After each live collection, the dashboard can save a summary (the posture score, component pass rates and a few counts, with no app details) to IndexedDB. It keeps one per day per tenant. Demo mode shows synthetic weekly history, labelled as such.
