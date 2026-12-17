@@ -23,5 +23,8 @@ export const portal = {
     `${ENTRA}#view/Microsoft_AAD_IAM/ManagedAppMenuBlade/~/Permissions/objectId/${spId}/appId/${appId}`,
   enterpriseAppProperties: (spId: string, appId: string) =>
     `${ENTRA}#view/Microsoft_AAD_IAM/ManagedAppMenuBlade/~/Properties/objectId/${spId}/appId/${appId}`,
+  enterpriseAppProvisioning: (spId: string, appId: string) =>
+    `${ENTRA}#view/Microsoft_AAD_IAM/ManagedAppMenuBlade/~/ProvisioningManagement/objectId/${spId}/appId/${appId}`,
+  auditLogs: () => `${ENTRA}#view/Microsoft_AAD_IAM/ActiveDirectoryMenuBlade/~/Audit`,
   conditionalAccess: () => `${ENTRA}#view/Microsoft_AAD_ConditionalAccess/ConditionalAccessBlade/~/Policies`,
 };

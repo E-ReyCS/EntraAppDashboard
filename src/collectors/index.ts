@@ -6,7 +6,7 @@
 import { MICROSOFT_TENANT_IDS } from '../config/defaults';
 import { GraphError, type BatchRequest, type GraphClient } from '../graph/client';
 import type {
-  GAppRoleAssignment, GApplication, GConditionalAccessPolicy, GOAuth2PermissionGrant, GOwner, GProvisioningEvent,
+  GAppRoleAssignment, GApplication, GDirectoryAudit, GSyncJob, GConditionalAccessPolicy, GOAuth2PermissionGrant, GOwner, GProvisioningEvent,
   GRoleAssignment, GRoleDefinition, GServicePrincipal, GSignInActivity, RawTenant,
 } from '../graph/types';
 import type { SourceAvailability } from '../types';
@@ -38,6 +38,8 @@ const NEEDS: Record<string, string> = {
   signIns: 'AuditLog.Read.All (scope) and Reports Reader, Security Reader or Global Reader (role); sign-in activity may also need an Entra ID P1 licence',
   ca: 'Policy.Read.All (scope) and Global Reader, Security Reader or Conditional Access Administrator (role); Conditional Access needs Entra ID P1',
   provisioning: 'AuditLog.Read.All (scope) and Reports Reader or Global Reader (role)',
+  audits: 'AuditLog.Read.All (scope) and Reports Reader or Global Reader (role)',
+  syncJobs: 'Synchronization.Read.All (optional scope, enable it in Settings and grant admin consent)',
 };
 
 function describe(err: unknown, source: keyof typeof NEEDS, label: string): string {
@@ -53,6 +55,7 @@ export async function collectTenant(
   tenantId: string,
   onProgress: (p: Progress) => void = () => {},
   now = new Date(),
+  options: { syncJobs?: boolean } = {},
 ): Promise<CollectResult> {
   const warnings: string[] = [];
   const step = (s: string, done = 0, total = 0) => onProgress({ step: s, done, total });
@@ -150,10 +153,28 @@ export async function collectTenant(
     provisioning = await client.getAll<GProvisioningEvent>(`/v1.0/auditLogs/provisioning?$filter=${filter}&$top=500`, { maxItems: 5000 });
   } catch (e) { warnings.push(describe(e, 'provisioning', 'Provisioning logs')); }
 
+  // 10. App-management audit events (last 30 days)
+  step('Audit events');
+  let audits: GDirectoryAudit[] | null = null;
+  try {
+    const since = new Date(now.getTime() - 30 * 86_400_000).toISOString();
+    const filter = encodeURIComponent(`category eq 'ApplicationManagement' and activityDateTime ge ${since}`);
+    audits = await client.getAll<GDirectoryAudit>(`/v1.0/auditLogs/directoryAudits?$filter=${filter}&$top=999`, { maxItems: 5000 });
+  } catch (e) { warnings.push(describe(e, 'audits', 'Audit events')); }
+
+  // 11. Optional: provisioning job status (needs Synchronization.Read.All)
+  let syncJobs: Map<string, GSyncJob[]> | undefined;
+  if (options.syncJobs) {
+    const reqs: BatchRequest[] = governed.map((sp) => ({ id: sp.id, url: `/servicePrincipals/${sp.id}/synchronization/jobs` }));
+    const { values, errors } = await client.batchAll<GSyncJob>(reqs, (d) => step('Provisioning jobs', d, reqs.length));
+    syncJobs = new Map([...values].filter(([, v]) => v.length > 0));
+    if ([...errors.values()].some((e) => e.isForbidden)) warnings.push(`Provisioning jobs: access denied. Needs ${NEEDS.syncJobs}.`);
+  }
+
   return {
     raw: {
       tenantId, servicePrincipals, applications, spOwners, appOwners, grants, appRoleAssignments, assignedTo,
-      roleAssignments, roleDefinitions, signIns, caPolicies, provisioning,
+      roleAssignments, roleDefinitions, signIns, caPolicies, provisioning, audits, syncJobs,
     },
     availability: {
       signInActivity: signIns !== null,

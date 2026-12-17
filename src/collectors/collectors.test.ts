@@ -47,6 +47,7 @@ function fakeGraph(opts: { caForbidden?: boolean; signInsForbidden?: boolean } =
     }
     if (path === '/v1.0/identity/conditionalAccess/policies') return opts.caForbidden ? json(403, { error: { code: 'AccessDenied' } }) : json(200, { value: [] });
     if (path === '/v1.0/auditLogs/provisioning') return json(200, { value: [] });
+    if (path === '/v1.0/auditLogs/directoryAudits') return json(200, { value: [{ id: 'd1', activityDateTime: '2026-12-10T00:00:00Z', activityDisplayName: 'Add owner to application' }] });
     return json(404, {});
   }) as unknown as typeof fetch;
   return { client: new GraphClient({ getToken: async () => 't', fetchImpl, sleep: async () => {} }), calls };
@@ -63,6 +64,7 @@ describe('collectTenant', () => {
     expect(res.raw.servicePrincipals.map((s) => s.id)).toEqual(['sp-graph', 'sp-a']);
     expect(calls.every((c) => !c.startsWith('POST') || c === 'POST /v1.0/$batch')).toBe(true);
     expect(steps).toContain('Owners');
+    expect(res.raw.audits).toHaveLength(1);
     const { apps } = normalizeTenant(res.raw);
     const a = apps.find((x) => x.appId === 'app-a')!;
     expect(a.technicalOwners.sp.map((o) => o.displayName)).toEqual(['Owner']);

@@ -139,6 +139,17 @@ function ssoModeOf(sp: GServicePrincipal, interactive: Tri): SsoMode {
   }
 }
 
+function provisioningInfo(spId: string, raw: RawTenant, failures: Map<string, number>): AppRecord['provisioning'] {
+  const jobs = raw.syncJobs?.get(spId);
+  const n = failures.get(spId) ?? 0;
+  if (jobs?.length) {
+    const quarantined = jobs.some((j) => j.status?.code === 'Quarantine');
+    return { status: quarantined ? 'quarantine' : n > 0 ? 'error' : 'ok', failures7d: n };
+  }
+  if (raw.provisioning === null) return undefined;
+  return n > 0 ? { status: 'error', failures7d: n } : undefined;
+}
+
 export function normalizeTenant(raw: RawTenant): { apps: AppRecord[]; warnings: string[] } {
   const warnings: string[] = [];
   const spById = new Map(raw.servicePrincipals.map((sp) => [sp.id, sp]));
@@ -241,7 +252,7 @@ export function normalizeTenant(raw: RawTenant): { apps: AppRecord[]; warnings: 
       ca: interactive === false ? { included: false, excluded: false, mfaEnforced: false, policyIds: [] } : caCoverage(sp.appId, raw.caPolicies),
       lastSignIn,
       metadata: { businessOwner: UNKNOWN, criticality: UNKNOWN, internetFacing: UNKNOWN, documented: UNKNOWN, ssoCapable: UNKNOWN, lastReview: UNKNOWN },
-      provisioning: raw.provisioning === null ? undefined : failuresBySp.has(sp.id) ? { status: 'error', failures7d: failuresBySp.get(sp.id)! } : undefined,
+      provisioning: provisioningInfo(sp.id, raw, failuresBySp),
     });
   }
 

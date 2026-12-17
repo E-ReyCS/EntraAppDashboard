@@ -153,4 +153,32 @@ export interface Dataset {
   apps: AppRecord[];
   availability: SourceAvailability;
   warnings: string[];
+  /** App-management audit events, last 30 days. null = unavailable. */
+  audits?: AuditEvent[] | null;
+  /** Failed provisioning events, last 7 days. null = unavailable. */
+  provisioningEvents?: ProvisioningEventRec[] | null;
+}
+
+export type AuditKind = 'newApp' | 'consent' | 'owner' | 'credential' | 'other';
+
+export interface AuditEvent {
+  id: string;
+  time: string;
+  activity: string;
+  kind: AuditKind;
+  targetName: string;
+  targetId?: string;
+  initiatedBy: string;
+  result: string;
+}
+
+export interface ProvisioningEventRec {
+  id: string;
+  time: string;
+  spId?: string;
+  appName: string;
+  action: string;
+  status: string;
+  error?: string;
+  identity?: string;
 }

@@ -10,6 +10,10 @@ import { Credentials } from '../sections/credentials/Credentials';
 import { Permissions } from '../sections/permissions/Permissions';
 import { Stale } from '../sections/stale/Stale';
 import { Ownership } from '../sections/ownership/Ownership';
+import { SsoHealth } from '../sections/sso/SsoHealth';
+import { Provisioning } from '../sections/provisioning/Provisioning';
+import { Vendors } from '../sections/vendors/Vendors';
+import { Modernization } from '../sections/modernization/Modernization';
 
 export function App() {
   return (
@@ -23,6 +27,10 @@ export function App() {
             <Route path="credentials" element={<Credentials />} />
             <Route path="stale" element={<Stale />} />
             <Route path="ownership" element={<Ownership />} />
+            <Route path="sso" element={<SsoHealth />} />
+            <Route path="provisioning" element={<Provisioning />} />
+            <Route path="vendors" element={<Vendors />} />
+            <Route path="modernization" element={<Modernization />} />
             <Route path="settings" element={<SettingsPage />} />
             {NAV.filter((n) => n.phase).map((n) => (
               <Route key={n.id} path={n.path.slice(1)} element={<Placeholder item={n} />} />
