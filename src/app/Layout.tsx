@@ -52,7 +52,6 @@ export function Layout() {
                 >
                   <n.icon className="size-4" aria-hidden />
                   <span className="flex-1">{n.label}</span>
-                  {n.phase && <span className="text-[10px] uppercase text-slate-400">soon</span>}
                 </NavLink>
               </li>
             ))}

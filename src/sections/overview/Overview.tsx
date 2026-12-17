@@ -2,6 +2,7 @@ import { AlertTriangle } from 'lucide-react';
 import { BandBadge, TierBadge } from '../../components/Badge';
 import { BarList } from '../../components/BarList';
 import { KpiTile } from '../../components/KpiTile';
+import { TrendChart, TrendNote } from '../../components/TrendChart';
 import { BAND_LABEL, ssoLabel } from '../../lib/format';
 import { useAppData } from '../../store/AppData';
 import type { Band } from '../../types';
@@ -9,7 +10,7 @@ import { countMatching } from '../inventory/filters';
 import { RecentChanges } from './RecentChanges';
 
 export function Overview() {
-  const { apps, posture, now, dataset, openApp } = useAppData();
+  const { apps, posture, now, dataset, openApp, snapshots } = useAppData();
   const ctx = { now, signInAvailable: !!dataset?.availability.signInActivity };
   const n = (id: string) => countMatching(apps, id, ctx);
   const inv = (id: string) => `/inventory?f=${id}`;
@@ -112,8 +113,9 @@ export function Overview() {
             <BarList title="Apps by SSO mode" data={ssoData} />
           </section>
           <section className="card" aria-labelledby="trend-h">
-            <h2 id="trend-h" className="font-medium">Posture trend</h2>
-            <p className="mt-1 text-sm muted">Trends build up from local snapshots (phase 5).</p>
+            <h2 id="trend-h" className="mb-2 font-medium">Posture trend</h2>
+            {snapshots.length > 1 && <TrendChart snapshots={snapshots} />}
+            <TrendNote snapshots={snapshots} />
           </section>
         </div>
       </div>

@@ -1,4 +1,5 @@
 import { DEFAULT_SCORING, type ScoringConfig } from '../config/defaults';
+import { EMPTY_CSA_MAPPING, type CsaMapping } from '../metadata/csa';
 
 export interface Settings {
   clientId: string;
@@ -7,6 +8,10 @@ export interface Settings {
   theme: 'light' | 'dark' | 'system';
   features: { provisioningJobs: boolean; customSecurityAttributes: boolean };
   scoring: ScoringConfig;
+  /** Custom security attribute names to read metadata from (optional feature). */
+  csa: CsaMapping;
+  /** Save a dated score summary to IndexedDB after each live collection. */
+  saveSnapshots: boolean;
 }
 
 const KEY = 'entra-dashboard.settings.v1';
@@ -19,6 +24,8 @@ export function defaultSettings(): Settings {
     theme: 'system',
     features: { provisioningJobs: false, customSecurityAttributes: false },
     scoring: structuredClone(DEFAULT_SCORING),
+    csa: { ...EMPTY_CSA_MAPPING },
+    saveSnapshots: true,
   };
 }
 
@@ -35,6 +42,7 @@ export function loadSettings(): Settings {
       clientId: s.clientId || d.clientId,
       tenantId: s.tenantId || d.tenantId,
       features: { ...d.features, ...s.features },
+      csa: { ...d.csa, ...s.csa },
       scoring: {
         tiers: { ...d.scoring.tiers, ...s.scoring?.tiers },
         hygiene: { ...d.scoring.hygiene, ...s.scoring?.hygiene },

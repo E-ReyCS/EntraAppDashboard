@@ -7,6 +7,7 @@ import { credStatus, tierOf } from '../scoring';
 import { useAppData } from '../store/AppData';
 import { UNKNOWN, type Owner } from '../types';
 import { Badge, BandBadge, TierBadge, TypeBadge } from './Badge';
+import { MetadataEditor } from './MetadataEditor';
 
 export function AppDrawer() {
   const { allApps, selectedAppId, openApp, now, settings } = useAppData();
@@ -175,15 +176,8 @@ export function AppDrawer() {
             )}
           </Section>
 
-          <Section title="Metadata (local)">
-            <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
-              <Prop k="Business criticality">{textOrUnknown(m.criticality)}</Prop>
-              <Prop k="Internet-facing">{triLabel(m.internetFacing)}</Prop>
-              <Prop k="Documented">{triLabel(m.documented)}</Prop>
-              <Prop k="SSO-capable">{triLabel(m.ssoCapable)}</Prop>
-              <Prop k="Last review">{m.lastReview === UNKNOWN ? 'Unknown' : fmtDate(m.lastReview)}</Prop>
-            </dl>
-            <p className="mt-2 text-xs muted">Editing metadata arrives in phase 5.</p>
+          <Section title="Metadata (not in Graph)">
+            <MetadataEditor key={app.appId} appId={app.appId} metadata={m} />
           </Section>
         </div>
       </div>

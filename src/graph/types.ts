@@ -140,4 +140,6 @@ export interface RawTenant {
   audits?: GDirectoryAudit[] | null;
   /** Provisioning job status by SP object id (only when the optional scope is enabled). */
   syncJobs?: Map<string, GSyncJob[]>;
+  /** Only when the optional custom security attributes feature is on. */
+  csa?: { id: string; appId: string; customSecurityAttributes?: Record<string, Record<string, unknown> | null> | null }[];
 }

@@ -6,7 +6,11 @@ import { GraphClient, GraphError } from '../graph/client';
 import { normalizeTenant } from '../normalize';
 import { normalizeAudits, normalizeProvisioning } from '../normalize/events';
 import { postureScore, scoreApps, type PostureResult } from '../scoring';
-import type { Dataset, ScoredApp } from '../types';
+import { csaMetadata } from '../metadata/csa';
+import { applyMetadata, cleanRecord, type MetadataMap } from '../metadata/metadata';
+import { dedupeDaily, makeSnapshot, syntheticHistory, type Snapshot } from '../snapshots/snapshots';
+import { idb } from '../storage/idb';
+import type { AppMetadata, Dataset, ScoredApp } from '../types';
 import { loadSettings, saveSettings, type Settings } from './settings';
 
 interface AppDataValue {
@@ -32,6 +36,15 @@ interface AppDataValue {
   collecting: Progress | null;
   collectError: string | null;
   collectLive: () => void;
+  /** Local metadata overrides (IndexedDB), keyed by appId. */
+  localMetadata: MetadataMap;
+  saveMetadata: (appId: string, rec: Partial<AppMetadata>) => Promise<void>;
+  importMetadata: (map: MetadataMap, replace: boolean) => Promise<void>;
+  clearMetadata: () => Promise<void>;
+  /** Trend history, oldest first. Synthetic in demo mode. */
+  snapshots: Snapshot[];
+  clearSnapshots: () => Promise<void>;
+  storageError: string | null;
 }
 
 const Ctx = createContext<AppDataValue | null>(null);
@@ -47,6 +60,19 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const [authReady, setAuthReady] = useState(false);
   const [collecting, setCollecting] = useState<Progress | null>(null);
   const [collectError, setCollectError] = useState<string | null>(null);
+  const [localMetadata, setLocalMetadata] = useState<MetadataMap>({});
+  const [storedSnaps, setStoredSnaps] = useState<Snapshot[]>([]);
+  const [storageError, setStorageError] = useState<string | null>(null);
+
+  // Load local metadata and snapshots from IndexedDB once.
+  useEffect(() => {
+    Promise.all([idb.entries<Partial<AppMetadata>>('metadata'), idb.entries<Snapshot>('snapshots')])
+      .then(([meta, snaps]) => {
+        setLocalMetadata(Object.fromEntries(meta));
+        setStoredSnaps(snaps.map(([, v]) => v));
+      })
+      .catch(() => setStorageError('Browser storage (IndexedDB) is unavailable, so metadata edits and snapshots will not be saved. Private browsing can cause this.'));
+  }, []);
 
   const authCfg = useMemo<AuthConfig | null>(
     () => (settings.clientId && settings.tenantId ? { clientId: settings.clientId, tenantId: settings.tenantId, features: settings.features } : null),
@@ -60,7 +86,10 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     try {
       const client = new GraphClient({ getToken: tokenGetter(authCfg) });
       const started = new Date();
-      const res = await collectTenant(client, authCfg.tenantId, setCollecting, started, { syncJobs: authCfg.features.provisioningJobs });
+      const res = await collectTenant(client, authCfg.tenantId, setCollecting, started, {
+        syncJobs: authCfg.features.provisioningJobs,
+        customSecurityAttributes: authCfg.features.customSecurityAttributes,
+      });
       const norm = normalizeTenant(res.raw);
       sessionStorage.setItem(MODE_KEY, 'live');
       setDataset({
@@ -68,6 +97,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         warnings: [...res.warnings, ...norm.warnings],
         audits: res.raw.audits ? normalizeAudits(res.raw.audits) : null,
         provisioningEvents: res.raw.provisioning ? normalizeProvisioning(res.raw.provisioning) : null,
+        csa: res.raw.csa,
       });
     } catch (e) {
       setCollectError(e instanceof GraphError && e.isForbidden
@@ -118,9 +148,16 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
 
   const now = useMemo(() => (dataset ? new Date(dataset.asOf) : new Date()), [dataset]);
 
+  // Metadata precedence: local edits > custom security attributes > collected/demo values.
+  const enriched = useMemo(() => {
+    if (!dataset) return [];
+    const fromCsa = dataset.csa && settings.features.customSecurityAttributes ? csaMetadata(dataset.csa, settings.csa) : {};
+    return applyMetadata(applyMetadata(dataset.apps, fromCsa), localMetadata);
+  }, [dataset, settings.csa, settings.features.customSecurityAttributes, localMetadata]);
+
   const allApps = useMemo(
-    () => (dataset ? scoreApps(dataset.apps, settings.scoring, now, dataset.availability) : []),
-    [dataset, settings.scoring, now],
+    () => (dataset ? scoreApps(enriched, settings.scoring, now, dataset.availability) : []),
+    [dataset, enriched, settings.scoring, now],
   );
   const apps = useMemo(
     () => (settings.hideMicrosoft ? allApps.filter((a) => a.appType !== 'microsoft') : allApps),
@@ -130,6 +167,55 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     () => (dataset ? postureScore(allApps, settings.scoring.posture, dataset.availability, now) : null),
     [allApps, dataset, settings.scoring.posture, now],
   );
+
+  const currentSnap = useMemo(
+    () => (dataset && posture ? makeSnapshot(allApps, posture, dataset.asOf, dataset.source, dataset.source === 'live' ? settings.tenantId : undefined) : null),
+    [allApps, posture, dataset, settings.tenantId],
+  );
+
+  // Save a dated summary after each live collection (overwritten if metadata edits change the scores).
+  useEffect(() => {
+    if (!currentSnap || currentSnap.source !== 'live' || !settings.saveSnapshots) return;
+    idb.put('snapshots', currentSnap.id, currentSnap)
+      .then(() => setStoredSnaps((prev) => [...prev.filter((s) => s.id !== currentSnap.id), currentSnap]))
+      .catch(() => {});
+  }, [currentSnap, settings.saveSnapshots]);
+
+  const snapshots = useMemo(() => {
+    if (!currentSnap) return [];
+    if (currentSnap.source === 'demo') return syntheticHistory(currentSnap);
+    const mine = storedSnaps.filter((s) => s.source === 'live' && s.tenantId === currentSnap.tenantId && s.id !== currentSnap.id);
+    return dedupeDaily([...mine, currentSnap]);
+  }, [currentSnap, storedSnaps]);
+
+  const saveMetadata = useCallback(async (appId: string, rec: Partial<AppMetadata>) => {
+    const clean = cleanRecord(rec as Record<string, unknown>);
+    if (Object.keys(clean).length) await idb.put('metadata', appId, clean);
+    else await idb.del('metadata', appId);
+    setLocalMetadata((m) => {
+      const next = { ...m };
+      if (Object.keys(clean).length) next[appId] = clean; else delete next[appId];
+      return next;
+    });
+  }, []);
+  const importMeta = useCallback(async (map: MetadataMap, replace: boolean) => {
+    if (replace) await idb.clear('metadata');
+    const base = replace ? {} : localMetadata;
+    const next: MetadataMap = { ...base };
+    for (const [id, rec] of Object.entries(map)) {
+      next[id] = replace ? rec : { ...base[id], ...rec };
+      await idb.put('metadata', id, next[id]);
+    }
+    setLocalMetadata(next);
+  }, [localMetadata]);
+  const clearMetadata = useCallback(async () => {
+    await idb.clear('metadata');
+    setLocalMetadata({});
+  }, []);
+  const clearSnapshots = useCallback(async () => {
+    await idb.clear('snapshots');
+    setStoredSnaps([]);
+  }, []);
 
   const loadDemo = useCallback(() => {
     sessionStorage.setItem(MODE_KEY, 'demo');
@@ -156,6 +242,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     authReady: authCfg ? authReady : true,
     collecting, collectError,
     collectLive: () => void collectLive(),
+    localMetadata, saveMetadata, importMetadata: importMeta, clearMetadata,
+    snapshots, clearSnapshots, storageError,
     signIn: () => {
       if (!authCfg) return;
       sessionStorage.setItem(MODE_KEY, 'live');

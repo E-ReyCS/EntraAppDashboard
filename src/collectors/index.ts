@@ -40,6 +40,7 @@ const NEEDS: Record<string, string> = {
   provisioning: 'AuditLog.Read.All (scope) and Reports Reader or Global Reader (role)',
   audits: 'AuditLog.Read.All (scope) and Reports Reader or Global Reader (role)',
   syncJobs: 'Synchronization.Read.All (optional scope, enable it in Settings and grant admin consent)',
+  customSecurityAttributes: 'CustomSecAttributeAssignment.Read.All (optional scope) and the Attribute Assignment Reader role (Global Reader cannot read custom security attributes)',
 };
 
 function describe(err: unknown, source: keyof typeof NEEDS, label: string): string {
@@ -55,7 +56,7 @@ export async function collectTenant(
   tenantId: string,
   onProgress: (p: Progress) => void = () => {},
   now = new Date(),
-  options: { syncJobs?: boolean } = {},
+  options: { syncJobs?: boolean; customSecurityAttributes?: boolean } = {},
 ): Promise<CollectResult> {
   const warnings: string[] = [];
   const step = (s: string, done = 0, total = 0) => onProgress({ step: s, done, total });
@@ -171,10 +172,23 @@ export async function collectTenant(
     if ([...errors.values()].some((e) => e.isForbidden)) warnings.push(`Provisioning jobs: access denied. Needs ${NEEDS.syncJobs}.`);
   }
 
+  // 12. Optional: custom security attributes (needs CustomSecAttributeAssignment.Read.All).
+  // Fetched separately so a 403 here never blocks the main inventory.
+  let csa: RawTenant['csa'];
+  if (options.customSecurityAttributes) {
+    step('Custom security attributes');
+    try {
+      const rows = await client.getAll<{ id: string; appId: string; customSecurityAttributes?: Record<string, Record<string, unknown> | null> | null }>(
+        '/v1.0/servicePrincipals?$select=id,appId,customSecurityAttributes&$top=999',
+      );
+      csa = rows.filter((r) => r.customSecurityAttributes && Object.keys(r.customSecurityAttributes).length > 0);
+    } catch (e) { warnings.push(describe(e, 'customSecurityAttributes', 'Custom security attributes')); }
+  }
+
   return {
     raw: {
       tenantId, servicePrincipals, applications, spOwners, appOwners, grants, appRoleAssignments, assignedTo,
-      roleAssignments, roleDefinitions, signIns, caPolicies, provisioning, audits, syncJobs,
+      roleAssignments, roleDefinitions, signIns, caPolicies, provisioning, audits, syncJobs, csa,
     },
     availability: {
       signInActivity: signIns !== null,
