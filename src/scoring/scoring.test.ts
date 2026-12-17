@@ -150,3 +150,56 @@ describe('demo dataset', () => {
     expect([...bands].sort()).toEqual(['critical', 'high', 'low', 'medium']);
   });
 });
+
+describe('risk edge cases', () => {
+  it('does not apply the inactivity reduction to an app with zero risk', () => {
+    const r = riskScore(cleanApp({ lastSignIn: null }), DEFAULT_SCORING, NOW, ALL);
+    expect(r.score).toBe(0);
+    expect(r.breakdown).toEqual([]);
+  });
+  it('never takes the inactivity reduction below zero', () => {
+    const cfg = { ...DEFAULT_SCORING, risk: { ...DEFAULT_SCORING.risk, inactive90: -90 } };
+    const r = riskScore(cleanApp({ permissions: [g('Mail.Read')], lastSignIn: null }), cfg, NOW, ALL);
+    expect(r.score).toBe(0);
+  });
+  it('treats a privileged directory role as the strongest role modifier', () => {
+    const r = riskScore(cleanApp({ directoryRoles: [{ roleName: 'Global Administrator', privileged: true }], permissions: [g('Mail.Read')] }), DEFAULT_SCORING, NOW, ALL);
+    expect(r.breakdown.map((l) => l.points)).toEqual([20, 25]);
+    expect(r.score).toBe(45);
+  });
+  it('responds to edited weights', () => {
+    const cfg = { ...DEFAULT_SCORING, risk: { ...DEFAULT_SCORING.risk, baseCritical: 80 } };
+    expect(riskScore(cleanApp({ permissions: [g('Group.ReadWrite.All')] }), cfg, NOW, ALL).breakdown[0]!.points).toBe(80);
+  });
+  it('honours custom permission tiers', () => {
+    const cfg = { ...DEFAULT_SCORING, tiers: { ...DEFAULT_SCORING.tiers, critical: [...DEFAULT_SCORING.tiers.critical, 'Custom.Perm'] } };
+    expect(riskScore(cleanApp({ permissions: [g('Custom.Perm')] }), cfg, NOW, ALL).topTier).toBe('critical');
+  });
+});
+
+describe('hygiene edge cases', () => {
+  it('skips ownership and review findings for Microsoft first-party apps', () => {
+    const ms = cleanApp({ appType: 'microsoft', technicalOwners: { sp: [], app: [] }, metadata: { ...cleanApp().metadata, businessOwner: UNKNOWN, lastReview: UNKNOWN } });
+    const ids = hygieneFindings(ms, DEFAULT_SCORING, NOW, ALL).map((f) => f.id);
+    expect(ids).not.toContain('owner.none');
+    expect(ids).not.toContain('owner.noBusiness');
+    expect(ids).not.toContain('gov.noReview');
+  });
+  it('raises "owner has left" instead of "no owner" when the only owner is disabled', () => {
+    const ids = hygieneFindings(cleanApp({ technicalOwners: { sp: [{ id: 'x', displayName: 'X', enabled: false }], app: [] } }), DEFAULT_SCORING, NOW, ALL).map((f) => f.id);
+    expect(ids).toContain('owner.disabled');
+    expect(ids).not.toContain('owner.none');
+  });
+  it('does not flag SSO when metadata says the app is not SSO-capable', () => {
+    const ids = hygieneFindings(cleanApp({ ssoMode: 'password', metadata: { ...cleanApp().metadata, ssoCapable: false } }), DEFAULT_SCORING, NOW, ALL).map((f) => f.id);
+    expect(ids).not.toContain('sso.none');
+  });
+  it('flags SSO when SSO capability is Unknown', () => {
+    const ids = hygieneFindings(cleanApp({ ssoMode: 'password', metadata: { ...cleanApp().metadata, ssoCapable: UNKNOWN } }), DEFAULT_SCORING, NOW, ALL).map((f) => f.id);
+    expect(ids).toContain('sso.none');
+  });
+  it('skips stale findings when sign-in data is unavailable', () => {
+    const ids = hygieneFindings(cleanApp({ lastSignIn: UNKNOWN }), DEFAULT_SCORING, NOW, { ...ALL, signInActivity: false }).map((f) => f.id);
+    expect(ids).not.toContain('usage.stale');
+  });
+});
