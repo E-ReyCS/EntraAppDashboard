@@ -6,6 +6,7 @@ import { BAND_LABEL, ssoLabel } from '../../lib/format';
 import { useAppData } from '../../store/AppData';
 import type { Band } from '../../types';
 import { countMatching } from '../inventory/filters';
+import { RecentChanges } from './RecentChanges';
 
 export function Overview() {
   const { apps, posture, now, dataset, openApp } = useAppData();
@@ -116,6 +117,7 @@ export function Overview() {
           </section>
         </div>
       </div>
+      <RecentChanges />
     </div>
   );
 }

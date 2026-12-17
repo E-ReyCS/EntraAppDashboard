@@ -24,3 +24,4 @@ export function scoreApps(apps: AppRecord[], cfg: ScoringConfig, now: Date, avai
   return apps.map((a) => scoreApp(a, cfg, now, avail));
 }
 export * from './views';
+export * from './sections';

@@ -4,6 +4,7 @@ import { collectTenant, type Progress } from '../collectors';
 import { demoDataset } from '../demo/generate';
 import { GraphClient, GraphError } from '../graph/client';
 import { normalizeTenant } from '../normalize';
+import { normalizeAudits, normalizeProvisioning } from '../normalize/events';
 import { postureScore, scoreApps, type PostureResult } from '../scoring';
 import type { Dataset, ScoredApp } from '../types';
 import { loadSettings, saveSettings, type Settings } from './settings';
@@ -59,10 +60,15 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     try {
       const client = new GraphClient({ getToken: tokenGetter(authCfg) });
       const started = new Date();
-      const res = await collectTenant(client, authCfg.tenantId, setCollecting, started);
+      const res = await collectTenant(client, authCfg.tenantId, setCollecting, started, { syncJobs: authCfg.features.provisioningJobs });
       const norm = normalizeTenant(res.raw);
       sessionStorage.setItem(MODE_KEY, 'live');
-      setDataset({ source: 'live', asOf: started.toISOString(), apps: norm.apps, availability: res.availability, warnings: [...res.warnings, ...norm.warnings] });
+      setDataset({
+        source: 'live', asOf: started.toISOString(), apps: norm.apps, availability: res.availability,
+        warnings: [...res.warnings, ...norm.warnings],
+        audits: res.raw.audits ? normalizeAudits(res.raw.audits) : null,
+        provisioningEvents: res.raw.provisioning ? normalizeProvisioning(res.raw.provisioning) : null,
+      });
     } catch (e) {
       setCollectError(e instanceof GraphError && e.isForbidden
         ? 'Access denied reading enterprise apps. The app registration needs Application.Read.All (with admin consent) and your account needs a reader role such as Global Reader.'

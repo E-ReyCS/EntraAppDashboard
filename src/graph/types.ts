@@ -103,9 +103,24 @@ export interface GConditionalAccessPolicy {
 export interface GProvisioningEvent {
   id: string;
   activityDateTime: string;
+  provisioningAction?: string | null;
   servicePrincipal?: { id?: string; displayName?: string } | null;
-  provisioningStatusInfo?: { status?: string } | null;
+  sourceIdentity?: { displayName?: string | null } | null;
+  targetIdentity?: { displayName?: string | null } | null;
+  provisioningStatusInfo?: { status?: string; errorInformation?: { reason?: string | null; errorCode?: string | null } | null } | null;
 }
+
+export interface GDirectoryAudit {
+  id: string;
+  activityDateTime: string;
+  activityDisplayName: string;
+  category?: string;
+  result?: string;
+  initiatedBy?: { user?: { userPrincipalName?: string | null; displayName?: string | null } | null; app?: { displayName?: string | null } | null } | null;
+  targetResources?: { id?: string | null; displayName?: string | null; type?: string | null }[];
+}
+
+export interface GSyncJob { id: string; templateId?: string; status?: { code?: string; quarantine?: { reason?: string } | null } | null }
 
 /** Everything the collectors gathered, before normalization. */
 export interface RawTenant {
@@ -122,4 +137,7 @@ export interface RawTenant {
   signIns: GSignInActivity[] | null; // null = unavailable
   caPolicies: GConditionalAccessPolicy[] | null;
   provisioning: GProvisioningEvent[] | null;
+  audits?: GDirectoryAudit[] | null;
+  /** Provisioning job status by SP object id (only when the optional scope is enabled). */
+  syncJobs?: Map<string, GSyncJob[]>;
 }

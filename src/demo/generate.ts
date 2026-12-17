@@ -11,6 +11,7 @@ import {
   type Owner,
   type PermissionGrant,
 } from '../types';
+import { demoEvents } from './events';
 import { createRng, type Rng } from './rng';
 
 /**
@@ -50,6 +51,11 @@ const HIGH_PERMS = ['Mail.ReadWrite', 'Mail.Send', 'Files.ReadWrite.All', 'Sites
 const SENSITIVE_PERMS = ['Mail.Read', 'Files.Read.All', 'Sites.Read.All', 'Calendars.Read', 'User.Read.All',
   'Directory.Read.All', 'AuditLog.Read.All'];
 const LOW_PERMS = ['User.Read', 'openid', 'profile', 'email', 'offline_access', 'Group.Read.All'];
+
+/** Stable fake tenant id per vendor, so a vendor's apps group together. */
+function vendorTenant(vendor: string): string {
+  return `5e0d0000-0000-4000-8000-${String(VENDOR.indexOf(vendor)).padStart(12, '0')}`;
+}
 
 const OUR_TENANT = '11111111-2222-4333-8444-555555555555';
 const MS_TENANT = 'f8cdef31-a31e-4b4a-93e4-5f571e91255a';
@@ -168,7 +174,7 @@ function makeApp(rng: Rng, arch: Archetype, now: Date, i: number, uniqueName: (f
     displayName,
     publisherName: arch === 'microsoft' ? 'Microsoft Services' : internal ? 'Demo Org' : vendor,
     verifiedPublisher: arch === 'microsoft' || arch === 'saasVerified' || (internal && rng.chance(0.3)),
-    appOwnerOrganizationId: arch === 'microsoft' ? MS_TENANT : internal ? OUR_TENANT : rng.uuid(),
+    appOwnerOrganizationId: arch === 'microsoft' ? MS_TENANT : internal ? OUR_TENANT : vendorTenant(vendor),
     appType,
     signInAudience: internal ? (rng.chance(0.85) ? 'AzureADMyOrg' : 'AzureADMultipleOrgs') : 'AzureADMultipleOrgs',
     accountEnabled: true,
@@ -351,12 +357,16 @@ function makeApp(rng: Rng, arch: Archetype, now: Date, i: number, uniqueName: (f
 }
 
 export function demoDataset(now = new Date()): Dataset {
+  const apps = generateDemoApps(20261217, now);
+  const events = demoEvents(apps, now);
   return {
     source: 'demo',
     asOf: now.toISOString(),
-    apps: generateDemoApps(20261217, now),
+    apps,
     availability: { signInActivity: true, conditionalAccess: true, provisioning: true, metadata: true },
     warnings: [],
+    audits: events.audits,
+    provisioningEvents: events.provisioning,
   };
 }
 
