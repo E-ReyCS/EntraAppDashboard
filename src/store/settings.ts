@@ -1,3 +1,4 @@
+import type { AgentSources } from '../auth/msal';
 import { DEFAULT_SCORING, type ScoringConfig } from '../config/defaults';
 import { EMPTY_CSA_MAPPING, type CsaMapping } from '../metadata/csa';
 
@@ -7,6 +8,8 @@ export interface Settings {
   hideMicrosoft: boolean;
   theme: 'light' | 'dark' | 'system';
   features: { provisioningJobs: boolean; customSecurityAttributes: boolean };
+  /** Agent blast radius sources. Off by default: each source adds a delegated scope. */
+  agents: AgentSources;
   scoring: ScoringConfig;
   /** Custom security attribute names to read metadata from (optional feature). */
   csa: CsaMapping;
@@ -23,6 +26,7 @@ export function defaultSettings(): Settings {
     hideMicrosoft: true,
     theme: 'system',
     features: { provisioningJobs: false, customSecurityAttributes: false },
+    agents: { enabled: false, copilotStudio: true, foundry: true, azure: true },
     scoring: structuredClone(DEFAULT_SCORING),
     csa: { ...EMPTY_CSA_MAPPING },
     saveSnapshots: true,
@@ -42,6 +46,7 @@ export function loadSettings(): Settings {
       clientId: s.clientId || d.clientId,
       tenantId: s.tenantId || d.tenantId,
       features: { ...d.features, ...s.features },
+      agents: { ...d.agents, ...s.agents },
       csa: { ...d.csa, ...s.csa },
       scoring: {
         tiers: { ...d.scoring.tiers, ...s.scoring?.tiers },

@@ -14,7 +14,8 @@ const CSP = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data:",
   "font-src 'self'",
-  "connect-src 'self' https://login.microsoftonline.com https://graph.microsoft.com",
+  // Agent blast radius adds ARM (Resource Graph), the Power Platform API and Foundry project endpoints.
+  "connect-src 'self' https://login.microsoftonline.com https://graph.microsoft.com https://management.azure.com https://api.powerplatform.com https://*.services.ai.azure.com",
   'frame-src https://login.microsoftonline.com',
   "object-src 'none'",
   "base-uri 'self'",

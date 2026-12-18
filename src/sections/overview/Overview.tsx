@@ -7,6 +7,7 @@ import { BAND_LABEL, ssoLabel } from '../../lib/format';
 import { useAppData } from '../../store/AppData';
 import type { Band } from '../../types';
 import { countMatching } from '../inventory/filters';
+import { AgentSummaryTile } from './AgentSummaryTile';
 import { RecentChanges } from './RecentChanges';
 
 export function Overview() {
@@ -73,6 +74,8 @@ export function Overview() {
           <KpiTile label="Open to tenant + sensitive" value={n('openSensitive')} to={inv('openSensitive')} tone="warn" />
         </section>
       </div>
+
+      <AgentSummaryTile />
 
       <div className="grid gap-4 lg:grid-cols-3">
         <section className="card lg:col-span-2" aria-labelledby="top-h">

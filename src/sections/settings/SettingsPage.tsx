@@ -4,6 +4,7 @@ import { BASE_SCOPES, OPTIONAL_SCOPES } from '../../config/scopes';
 import { DEFAULT_SCORING, type ScoringConfig, type TierMap } from '../../config/defaults';
 import { useAppData } from '../../store/AppData';
 import { LocalDataSettings } from './LocalDataSettings';
+import { AgentSettings } from './AgentSettings';
 
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -111,6 +112,8 @@ export function SettingsPage() {
           </label>
         </div>
       </Card>
+
+      <AgentSettings Card={Card} />
 
       <LocalDataSettings Card={Card} />
 

@@ -13,6 +13,7 @@ import { Provisioning } from '../sections/provisioning/Provisioning';
 import { Vendors } from '../sections/vendors/Vendors';
 import { Modernization } from '../sections/modernization/Modernization';
 import { Reports } from '../sections/reports/Reports';
+import { AgentBlastRadius } from '../sections/agents/AgentBlastRadius';
 
 export function App() {
   return (
@@ -30,6 +31,7 @@ export function App() {
             <Route path="provisioning" element={<Provisioning />} />
             <Route path="vendors" element={<Vendors />} />
             <Route path="modernization" element={<Modernization />} />
+            <Route path="agents" element={<AgentBlastRadius />} />
             <Route path="settings" element={<SettingsPage />} />
             <Route path="reports" element={<Reports />} />
             <Route path="*" element={<Overview />} />

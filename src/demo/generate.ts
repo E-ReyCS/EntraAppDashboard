@@ -11,6 +11,7 @@ import {
   type Owner,
   type PermissionGrant,
 } from '../types';
+import { demoAgents } from './agents';
 import { demoEvents } from './events';
 import { createRng, type Rng } from './rng';
 
@@ -367,6 +368,7 @@ export function demoDataset(now = new Date()): Dataset {
     warnings: [],
     audits: events.audits,
     provisioningEvents: events.provisioning,
+    agents: demoAgents(now),
   };
 }
 

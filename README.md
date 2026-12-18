@@ -30,6 +30,7 @@ See [SECURITY.md](SECURITY.md) for the full security model, including the Conten
 | **Stale Apps** | Apps with no sign-ins for 30 to 365+ days, dead apps, and a suggested action for each |
 | **Ownership & Governance** | Technical owners (who can manage the app) kept separate from business owners (who is accountable), departed owners, review status |
 | **Third-Party / Vendors** | Apps grouped by vendor, with verification, permissions, consents and review status |
+| **AI Agents: Blast Radius** | Every Copilot Studio, Foundry and Entra Agent ID agent ranked by what it could reach if abused, and who can make it do that. See [AI agents](#ai-agents-blast-radius) |
 | **Modernization** | Apps with users that lack SSO, MFA or Conditional Access, ranked P1 to P3 with remediation steps |
 | **Reports** | Executive Scorecard (PDF, PPTX), Operations (XLSX), Governance (PDF, XLSX), Audit Export (CSV, XLSX) |
 | **Settings** | Tenant connection, scoring weights, permission tiers, metadata import/export, custom security attribute mapping, snapshots |
@@ -62,6 +63,22 @@ Keyboard navigation (skip link, focus-trapped detail panel, Escape to close), vi
 
 The dashboard opens in demo mode with about 150 made-up apps that cover every finding type. A banner shows while demo data is on screen. Everything works without signing in, including reports.
 
+### AI agents: blast radius
+
+One question per agent: **if this agent gets abused, what can it reach, and who can make it do that?** A support user with little access of their own can still drive an agent that runs on a powerful identity.
+
+- **Ranked list:** every agent with its platform, whether it runs as the **user** or as **itself**, who can talk to it, a short summary of its reach, risk score and level, owner and last activity. Filters for platform, runs-as, risk level, touches secrets and available to the whole org.
+- **Detail view:** the path from callers → the agent (and whose credentials each connection uses) → what those credentials can touch, with the reason for every item, such as "Key Vault Secrets User on kv-prod-01 via Project managed identity". A plain-English summary sits on top.
+- **Overview tile:** total agents, how many run as themselves, how many the whole org can reach, how many have a path to secrets, and the top 5.
+- **Unknown is a finding.** When an API can't say whose credential a connection uses or who can call an agent, it shows as Unknown (dashed outline) and counts against the agent. Record what you know in **agent overrides** (Settings), for example an MCP server's backing credential. Overrides stay in your browser; see [docs/agent-overrides.sample.json](docs/agent-overrides.sample.json).
+- **Read-only.** Nothing is ever written to Entra, Azure, Power Platform or Foundry. The only POST calls are to the two query endpoints (Azure Resource Graph and the Power Platform resource query), and the client refuses POST anywhere else.
+
+![AI agents ranked by blast radius](docs/screenshots/agents-list.png)
+
+![Agent detail: callers, credentials and reach](docs/screenshots/agents-detail.png)
+
+Scoring is in [docs/scoring.md](docs/scoring.md#ai-agent-blast-radius). The data model is a small graph (Principal → Agent → Credential → Resource) in [src/agents/model.ts](src/agents/model.ts); each platform is a provider in [src/agents/providers/](src/agents/providers/), so self-hosted agents can be added as another provider later.
+
 ## Set up for your tenant
 
 ### 1. Register the app
@@ -89,6 +106,15 @@ The dashboard opens in demo mode with about 150 made-up apps that cover every fi
    | `Synchronization.Read.All` | Provisioning (SCIM) job status |
    | `CustomSecAttributeAssignment.Read.All` | Reading metadata from custom security attributes |
 
+   For **AI agents** (turn on in Settings → AI agents), add these delegated permissions. Each API is a separate token audience on the same app registration. If an API doesn't appear under **APIs my organization uses**, its service principal may need creating first (for the Power Platform API, `New-MgServicePrincipal -AppId 8578e004-a5c6-46e7-913e-12f58912df43`).
+
+   | API | Delegated permission | Used for |
+   |---|---|---|
+   | Microsoft Graph | `AgentIdentity.Read.All` | Entra Agent ID agent identities and their owners |
+   | Power Platform API | `ResourceQuery.Resources.Read` | Copilot Studio agents, sharing, authentication and connector credentials (tenant-wide inventory) |
+   | Azure Service Management | `user_impersonation` | Azure Resource Graph: role assignments, Key Vaults and access policies, Foundry projects and their managed identities |
+   | Azure AI services (`https://ai.azure.com`) | `user_impersonation` | Foundry project agents and connections |
+
 5. Select **Grant admin consent**.
 6. Copy the **Application (client) ID** and the **Directory (tenant) ID**.
 
@@ -99,6 +125,28 @@ Open the dashboard, go to **Settings**, paste both IDs and select **Save**, then
 ### Required role
 
 The signed-in account needs a directory role that can read this data. **Global Reader** is the recommended minimum and covers everything except custom security attributes, which need **Attribute Assignment Reader**. Sign-in activity and Conditional Access need **Entra ID P1**. If something can't be read, the dashboard says which permission or role is missing and marks the affected scores as n/a rather than guessing.
+
+**For AI agents**, full data also needs:
+
+| Source | Role |
+|---|---|
+| Entra agent identities | **Agent ID Administrator** is the least-privileged role Microsoft documents for listing agent identities. Without it, the dashboard falls back to looking up only the identities that Copilot Studio and Foundry point to, one by one, and says so. Agent identities not linked to either platform are then not shown. |
+| Copilot Studio | **Global Reader**, Power Platform Administrator, Dynamics 365 Administrator, or **AI Reader** (sees agents only) |
+| Azure roles and Key Vaults | **Reader** on the subscriptions to cover. Resource Graph only returns what you can read. |
+| Foundry agents | A data-plane role on each project, such as **Azure AI User** |
+
+### Known gaps in the agent APIs (checked December 2026)
+
+Microsoft's agent APIs are new and changing. Where an API can't tell us something, the dashboard shows Unknown rather than guessing.
+
+- **Browser access (CORS) is unverified on a real tenant** for the Power Platform API and Foundry project endpoints. The dashboard calls them straight from the browser. If the browser blocks a call, that source shows as "Blocked by browser" and its agents are missing or Unknown.
+- **Copilot Studio group names.** The inventory gives counts ("3 groups"), not which groups. Names need each environment's Dataverse `bot` record (`authorizedsecuritygroupids`), which is a separate token per environment and not read yet.
+- **Copilot Studio maker connections.** We know a connector runs on the maker's stored connection and which connector, but not exactly what that connection can reach, so it's scored on the connector type (for example, the Key Vault connector counts as secrets).
+- **Copilot Studio MCP servers** appear as connectors. A connector is flagged as MCP when its ID or operation mentions MCP. Their backing credential is only known when the inventory reports User or Maker.
+- **Foundry callers.** Published agent applications and their channels (Teams, Microsoft 365) have no documented list API, so callers come from Azure roles on the project only.
+- **Foundry agent identity.** The agents API doesn't document where the agent's own identity ID appears. The dashboard looks for an identity field on the agent object; if none is found, add `identityId` in overrides.
+- **Foundry tool reach.** What an MCP server or OpenAPI tool exposes isn't discoverable, so those resources show as Unknown privilege. Connection auth types (agentic identity, project managed identity, API key, OAuth, user token) are mapped from the documented names.
+- Several Copilot Studio inventory fields (authentication, channels, sharing, connectors) are marked **Preview** by Microsoft.
 
 ## Fork and deploy your own copy
 

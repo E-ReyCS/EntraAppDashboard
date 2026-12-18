@@ -1,5 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { getMsal, signIn as msalSignIn, signOut as msalSignOut, tokenGetter, type AuthConfig } from '../auth/msal';
+import { agentApis, apiTokenGetter, getMsal, signIn as msalSignIn, signOut as msalSignOut, tokenGetter, type AuthConfig } from '../auth/msal';
+import { armClient, foundryClient, powerPlatformClient } from '../api/readClient';
+import { collectAgents } from '../agents/collect';
+import { agents as agentNodes, type AgentGraph, type AgentNode } from '../agents/model';
+import { applyOverrides, type AgentOverridesFile } from '../agents/overrides';
+import { agentView, indexGraph, type AgentView } from '../agents/paths';
+import { scoreAgent, type AgentScore } from '../agents/score';
+import { callersSummary, reachSummary } from '../agents/summary';
 import { collectTenant, type Progress } from '../collectors';
 import { demoDataset } from '../demo/generate';
 import { GraphClient, GraphError } from '../graph/client';
@@ -45,6 +52,20 @@ interface AppDataValue {
   snapshots: Snapshot[];
   clearSnapshots: () => Promise<void>;
   storageError: string | null;
+  /** Agent blast radius: graph after overrides, and one scored row per agent (highest score first). */
+  agentGraph: AgentGraph | null;
+  agentRows: AgentRow[];
+  agentOverrides: AgentOverridesFile | null;
+  agentOverridesUnmatched: string[];
+  saveAgentOverrides: (file: AgentOverridesFile | null) => Promise<void>;
+}
+
+export interface AgentRow {
+  agent: AgentNode;
+  view: AgentView;
+  score: AgentScore;
+  callers: string;
+  reach: string;
 }
 
 const Ctx = createContext<AppDataValue | null>(null);
@@ -63,21 +84,26 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const [localMetadata, setLocalMetadata] = useState<MetadataMap>({});
   const [storedSnaps, setStoredSnaps] = useState<Snapshot[]>([]);
   const [storageError, setStorageError] = useState<string | null>(null);
+  const [agentOverrides, setAgentOverrides] = useState<AgentOverridesFile | null>(null);
 
   // Load local metadata and snapshots from IndexedDB once.
   useEffect(() => {
-    Promise.all([idb.entries<Partial<AppMetadata>>('metadata'), idb.entries<Snapshot>('snapshots')])
-      .then(([meta, snaps]) => {
+    Promise.all([idb.entries<Partial<AppMetadata>>('metadata'), idb.entries<Snapshot>('snapshots'), idb.get<AgentOverridesFile>('agentOverrides', 'file')])
+      .then(([meta, snaps, overrides]) => {
         setLocalMetadata(Object.fromEntries(meta));
         setStoredSnaps(snaps.map(([, v]) => v));
+        setAgentOverrides(overrides ?? null);
       })
       .catch(() => setStorageError('Browser storage (IndexedDB) is unavailable, so metadata edits and snapshots will not be saved. Private browsing can cause this.'));
   }, []);
 
   const authCfg = useMemo<AuthConfig | null>(
-    () => (settings.clientId && settings.tenantId ? { clientId: settings.clientId, tenantId: settings.tenantId, features: settings.features } : null),
-    [settings.clientId, settings.tenantId, settings.features],
+    () => (settings.clientId && settings.tenantId ? { clientId: settings.clientId, tenantId: settings.tenantId, features: settings.features, agents: settings.agents } : null),
+    [settings.clientId, settings.tenantId, settings.features, settings.agents],
   );
+
+  const agentOverridesRef = useRef<AgentOverridesFile | null>(null);
+  useEffect(() => { agentOverridesRef.current = agentOverrides; }, [agentOverrides]);
 
   const collectLive = useCallback(async () => {
     if (!authCfg || collecting) return;
@@ -91,6 +117,28 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         customSecurityAttributes: authCfg.features.customSecurityAttributes,
       });
       const norm = normalizeTenant(res.raw);
+
+      // Agent blast radius (optional). Its failures never block the main dataset.
+      let agentData: Dataset['agents'] = null;
+      if (authCfg.agents?.enabled) {
+        const apis = agentApis(authCfg);
+        const tok = (api: Parameters<typeof apiTokenGetter>[1]) => apiTokenGetter(authCfg, api);
+        try {
+          agentData = await collectAgents({
+            graph: client,
+            arm: apis.includes('arm') ? armClient(tok('arm')) : null,
+            pp: apis.includes('powerPlatform') ? powerPlatformClient(tok('powerPlatform')) : null,
+            foundry: apis.includes('foundry') ? foundryClient(tok('foundry')) : null,
+            azureReach: !!authCfg.agents.azure,
+            now: started,
+            signInByAppId: res.raw.signIns ? new Map(res.raw.signIns.flatMap((x) => (x.lastSignInActivity?.lastSignInDateTime ? [[x.appId, x.lastSignInActivity.lastSignInDateTime] as [string, string]] : []))) : null,
+            overrides: agentOverridesRef.current,
+            onProgress: (step, done = 0, total = 0) => setCollecting({ step, done, total }),
+          });
+        } catch (e) {
+          res.warnings.push(`AI agents: ${e instanceof Error ? e.message : 'collection failed'}.`);
+        }
+      }
       sessionStorage.setItem(MODE_KEY, 'live');
       setDataset({
         source: 'live', asOf: started.toISOString(), apps: norm.apps, availability: res.availability,
@@ -98,6 +146,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         audits: res.raw.audits ? normalizeAudits(res.raw.audits) : null,
         provisioningEvents: res.raw.provisioning ? normalizeProvisioning(res.raw.provisioning) : null,
         csa: res.raw.csa,
+        agents: agentData,
       });
     } catch (e) {
       setCollectError(e instanceof GraphError && e.isForbidden
@@ -188,6 +237,23 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     return dedupeDaily([...mine, currentSnap]);
   }, [currentSnap, storedSnaps]);
 
+  const agentResult = useMemo(() => (dataset?.agents ? applyOverrides(dataset.agents.graph, agentOverrides) : null), [dataset, agentOverrides]);
+  const agentRows = useMemo<AgentRow[]>(() => {
+    if (!agentResult) return [];
+    const g = agentResult.graph;
+    const idx = indexGraph(g);
+    return agentNodes(g).flatMap((agent) => {
+      const view = agentView(g, agent.id, idx);
+      if (!view) return [];
+      return [{ agent, view, score: scoreAgent(view, now), callers: callersSummary(view), reach: reachSummary(view) }];
+    }).sort((a, b) => b.score.score - a.score.score || a.agent.label.localeCompare(b.agent.label));
+  }, [agentResult, now]);
+  const saveAgentOverrides = useCallback(async (file: AgentOverridesFile | null) => {
+    if (file) await idb.put('agentOverrides', 'file', file);
+    else await idb.del('agentOverrides', 'file');
+    setAgentOverrides(file);
+  }, []);
+
   const saveMetadata = useCallback(async (appId: string, rec: Partial<AppMetadata>) => {
     const clean = cleanRecord(rec as Record<string, unknown>);
     if (Object.keys(clean).length) await idb.put('metadata', appId, clean);
@@ -244,6 +310,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     collectLive: () => void collectLive(),
     localMetadata, saveMetadata, importMetadata: importMeta, clearMetadata,
     snapshots, clearSnapshots, storageError,
+    agentGraph: agentResult?.graph ?? null, agentRows, agentOverrides, agentOverridesUnmatched: agentResult?.unmatched ?? [], saveAgentOverrides,
     signIn: () => {
       if (!authCfg) return;
       sessionStorage.setItem(MODE_KEY, 'live');
