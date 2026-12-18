@@ -1,4 +1,5 @@
 /** Normalized data model shared by demo data, live collectors and scoring. */
+import type { AgentDataset } from '../agents/model';
 
 export const UNKNOWN = 'unknown' as const;
 export type Unknown = typeof UNKNOWN;
@@ -23,6 +24,7 @@ export type SectionId =
   | 'ownership'
   | 'vendors'
   | 'modernization'
+  | 'agents'
   | 'reports'
   | 'settings';
 
@@ -159,6 +161,8 @@ export interface Dataset {
   provisioningEvents?: ProvisioningEventRec[] | null;
   /** Raw custom security attribute values per app (optional feature). */
   csa?: { appId: string; customSecurityAttributes?: Record<string, Record<string, unknown> | null> | null }[];
+  /** Agent blast radius. undefined/null = not collected (feature off or failed). */
+  agents?: AgentDataset | null;
 }
 
 export type AuditKind = 'newApp' | 'consent' | 'owner' | 'credential' | 'other';

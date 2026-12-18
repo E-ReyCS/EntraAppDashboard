@@ -99,6 +99,51 @@ Posture is a weighted average of pass rates, excluding Microsoft first-party app
 
 `score = Σ (pass rate × weight) / Σ weight of available components`, rounded. If the weights you set don't add up to 100, they're normalized.
 
+## AI agent blast radius
+
+Answers: if this agent gets abused, what can it reach, and who can make it do that? Weights live in one file, [src/config/agentRisk.ts](../src/config/agentRisk.ts). They're proposed defaults and aren't editable in Settings yet.
+
+Each path from a caller to a resource gets a score, and the agent takes its worst path:
+
+```
+path score  = 100 × exposure × credential × privilege
+agent score = worst path score + bumps, capped at 100
+```
+
+Scoring the worst path matters: an agent that reads SharePoint as the user but writes to SQL through the maker's connection is scored on the SQL path.
+
+| Factor | Value | Weight |
+|---|---|---|
+| Exposure (who can talk to it) | Public / anonymous (authentication None) | 1.0 |
+| | Everyone in the org | 0.8 |
+| | Specific users, groups or service principals | 0.5 |
+| | Owner only | 0.2 |
+| | Unknown | 0.8 |
+| Credential (whose credentials) | Runs as itself: agent identity, managed identity, service principal, maker's stored connection, API key | 1.0 |
+| | Acts as the end user (delegated, on behalf of) | 0.3 |
+| | Unknown | 1.0 |
+| Privilege (what it can reach) | Critical: secrets (Key Vault, credential stores), write or admin Graph permissions (`*.ReadWrite.All`, `Directory.*`, `RoleManagement.*`, `Mail.Send`), Owner or Contributor on a subscription or resource group | 1.0 |
+| | High: broad read of mail, files or the directory (`*.Read.All`), data roles at subscription or resource group scope | 0.7 |
+| | Low: scoped read of one site or dataset, `Reader` | 0.3 |
+| | Unknown | 0.7 |
+
+| Bump | Points |
+|---|---|
+| No owner, or owner unknown | +10 |
+| Owner disabled or deleted | +10 |
+| Enabled but no activity in 90+ days | +5 |
+| Any connection uses a credential the APIs couldn't identify | +10 |
+
+Levels: **Critical** 70 and up, **High** 45 to 69, **Medium** 20 to 44, **Low** under 20. Each factor and bump appears in the agent's "Why this score" list.
+
+Examples (tested in [src/agents/score.test.ts](../src/agents/score.test.ts)):
+
+- Whole org + runs as itself + Key Vault: 0.8 × 1.0 × 1.0 = **80, Critical**.
+- Acts as the user + reads one SharePoint site, shared with a group: 0.5 × 0.3 × 0.3 = **4.5, Low**.
+- Whole org + unknown credential + broad read: 0.8 × 1.0 × 0.7 + 10 = **66, High**.
+
+"Runs as" in the list is **Itself** when any credential that reaches something runs as the agent, **Unknown** when an unidentified credential is involved, and **User** when everything acts as the caller.
+
 ## Modernization priority
 
 Apps with users that lack SSO, MFA or CA coverage get priority points:

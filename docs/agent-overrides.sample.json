@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "agents": [
+    {
+      "agent": "Sales Pipeline Copilot",
+      "owner": "Taylor Rasmussen",
+      "note": "MCP tools server reviewed by security on 2026-11-30; read-only tools only.",
+      "credentials": [
+        {
+          "connector": "mcp",
+          "kind": "servicePrincipal",
+          "label": "contoso-mcp-backend service principal",
+          "principalId": "00000000-0000-4000-8000-000000000000",
+          "reach": [
+            { "label": "CRM database (read)", "privilege": "high", "kind": "dataSource", "role": "db_datareader" }
+          ]
+        }
+      ]
+    },
+    {
+      "agent": "ticket-triage",
+      "identityId": "00000000-0000-4000-8000-000000000001",
+      "callers": [{ "kind": "tenant", "label": "Published to Teams for everyone" }]
+    }
+  ]
+}
