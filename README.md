@@ -34,6 +34,7 @@ See [SECURITY.md](SECURITY.md) for the full security model, including the Conten
 | **Third-Party / Vendors** | Apps grouped by vendor, with verification, permissions, consents and review status |
 | **AI Agents: Blast Radius** | Every Copilot Studio, Foundry and Entra Agent ID agent ranked by what it could reach if abused, and who can make it do that. See [AI agents](#ai-agents-blast-radius) |
 | **Modernization** | Apps with users that lack SSO, MFA or Conditional Access, ranked P1 to P3 with remediation steps |
+| **Incident Response** | For an app you think is compromised: collects its sign-ins (user and app-only, with the credential used) and audit events into a zip evidence pack, flags credentials that aren't on the app any more, and generates a PowerShell containment runbook (dry run by default) plus KQL hunting queries. The dashboard itself changes nothing. Also reachable from **Respond to compromise** in any app's detail panel |
 | **Reports** | Executive Scorecard (PDF, PPTX), Operations (XLSX), Governance (PDF, XLSX), Audit Export (CSV, XLSX) |
 | **Settings** | Tenant connection, scoring weights, permission tiers, metadata import/export, custom security attribute mapping, snapshots, drift baselines |
 

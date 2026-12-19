@@ -1,5 +1,5 @@
 import {
-  AlertTriangle, Bot, GitCompare, Route as RouteIcon, Boxes, Building2, Clock, FileBarChart, Gauge, KeyRound, LayoutGrid, LogIn, RefreshCcw,
+  AlertTriangle, Bot, GitCompare, Route as RouteIcon, Siren, Boxes, Building2, Clock, FileBarChart, Gauge, KeyRound, LayoutGrid, LogIn, RefreshCcw,
   Rocket, Settings as SettingsIcon, Users,
   type LucideIcon,
 } from 'lucide-react';
@@ -26,6 +26,7 @@ export const NAV: NavItem[] = [
   { id: 'ownership', path: '/ownership', label: 'Ownership & Governance', icon: Users },
   { id: 'vendors', path: '/vendors', label: 'Third-Party / Vendors', icon: Building2 },
   { id: 'modernization', path: '/modernization', label: 'Modernization', icon: Rocket },
+  { id: 'incident', path: '/incident', label: 'Incident Response', icon: Siren },
   { id: 'reports', path: '/reports', label: 'Reports', icon: FileBarChart },
   { id: 'settings', path: '/settings', label: 'Settings', icon: SettingsIcon },
 ];

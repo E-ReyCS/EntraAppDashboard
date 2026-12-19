@@ -61,6 +61,8 @@ interface AppDataValue {
   importBaseline: (b: Baseline) => Promise<void>;
   deleteBaseline: (id: string) => Promise<void>;
   clearBaselines: () => Promise<void>;
+  /** A read-only Graph client for the signed-in user, or null in demo mode / signed out. */
+  getGraphClient: () => GraphClient | null;
   /** Agent blast radius: graph after overrides, and one scored row per agent (highest score first). */
   agentGraph: AgentGraph | null;
   agentRows: AgentRow[];
@@ -375,6 +377,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     snapshots, clearSnapshots, storageError,
     currentBaseline, baselines, saveBaseline, importBaseline, deleteBaseline, clearBaselines,
     agentGraph: agentResult?.graph ?? null, agentRows, agentOverrides, agentOverridesUnmatched: agentResult?.unmatched ?? [], saveAgentOverrides,
+    getGraphClient: () => (authCfg && account && dataset?.source === 'live' ? new GraphClient({ getToken: tokenGetter(authCfg) }) : null),
     signIn: () => {
       if (!authCfg) return;
       sessionStorage.setItem(MODE_KEY, 'live');
