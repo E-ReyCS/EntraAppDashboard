@@ -1,7 +1,7 @@
 /** Tiny IndexedDB wrapper. All data stays in this browser. */
 const DB_NAME = 'entra-app-dashboard';
-const VERSION = 2;
-export type StoreName = 'metadata' | 'snapshots' | 'agentOverrides';
+const VERSION = 3;
+export type StoreName = 'metadata' | 'snapshots' | 'agentOverrides' | 'baselines';
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 
@@ -14,6 +14,7 @@ function open(): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains('metadata')) db.createObjectStore('metadata');
       if (!db.objectStoreNames.contains('snapshots')) db.createObjectStore('snapshots');
       if (!db.objectStoreNames.contains('agentOverrides')) db.createObjectStore('agentOverrides');
+      if (!db.objectStoreNames.contains('baselines')) db.createObjectStore('baselines');
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);

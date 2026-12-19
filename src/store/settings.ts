@@ -15,6 +15,8 @@ export interface Settings {
   csa: CsaMapping;
   /** Save a dated score summary to IndexedDB after each live collection. */
   saveSnapshots: boolean;
+  /** Save a per-app baseline (for the drift view) after each live collection. */
+  saveBaselines: boolean;
 }
 
 const KEY = 'entra-dashboard.settings.v1';
@@ -30,6 +32,7 @@ export function defaultSettings(): Settings {
     scoring: structuredClone(DEFAULT_SCORING),
     csa: { ...EMPTY_CSA_MAPPING },
     saveSnapshots: true,
+    saveBaselines: true,
   };
 }
 

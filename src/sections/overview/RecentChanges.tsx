@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Badge } from '../../components/Badge';
 import { Chips } from '../../components/Chips';
 import { ExtLink } from '../../components/ExtLink';
@@ -44,7 +45,10 @@ export function RecentChanges() {
           { id: 'owner', label: 'Owner changes', count: counts.owner },
           { id: 'credential', label: 'Credentials', count: counts.credential },
         ]} />
-        <span className="ml-auto text-xs"><ExtLink href={portal.auditLogs()}>Audit logs</ExtLink></span>
+        <span className="ml-auto flex gap-3 text-xs">
+          <Link to="/drift" className="text-blue-600 hover:underline dark:text-blue-400">Compare with a baseline</Link>
+          <ExtLink href={portal.auditLogs()}>Audit logs</ExtLink>
+        </span>
       </div>
       <ul className="divide-y divide-slate-100 text-sm dark:divide-slate-800">
         {shown.slice(0, limit).map((e) => {

@@ -16,6 +16,8 @@ import { postureScore, scoreApps, type PostureResult } from '../scoring';
 import { csaMetadata } from '../metadata/csa';
 import { applyMetadata, cleanRecord, type MetadataMap } from '../metadata/metadata';
 import { dedupeDaily, makeSnapshot, syntheticHistory, type Snapshot } from '../snapshots/snapshots';
+import { demoBaseline } from '../snapshots/demoBaseline';
+import { autoToPrune, makeBaseline, type Baseline } from '../snapshots/fingerprint';
 import { idb } from '../storage/idb';
 import type { AppMetadata, Dataset, ScoredApp } from '../types';
 import { loadSettings, saveSettings, type Settings } from './settings';
@@ -52,6 +54,13 @@ interface AppDataValue {
   snapshots: Snapshot[];
   clearSnapshots: () => Promise<void>;
   storageError: string | null;
+  /** Drift: the current data as a baseline, and saved baselines for this tenant (newest first). Synthetic in demo mode. */
+  currentBaseline: Baseline | null;
+  baselines: Baseline[];
+  saveBaseline: (label: string) => Promise<void>;
+  importBaseline: (b: Baseline) => Promise<void>;
+  deleteBaseline: (id: string) => Promise<void>;
+  clearBaselines: () => Promise<void>;
   /** Agent blast radius: graph after overrides, and one scored row per agent (highest score first). */
   agentGraph: AgentGraph | null;
   agentRows: AgentRow[];
@@ -85,6 +94,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const [storedSnaps, setStoredSnaps] = useState<Snapshot[]>([]);
   const [storageError, setStorageError] = useState<string | null>(null);
   const [agentOverrides, setAgentOverrides] = useState<AgentOverridesFile | null>(null);
+  const [storedBaselines, setStoredBaselines] = useState<Baseline[]>([]);
 
   // Load local metadata and snapshots from IndexedDB once.
   useEffect(() => {
@@ -94,6 +104,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         setStoredSnaps(snaps.map(([, v]) => v));
         setAgentOverrides(overrides ?? null);
       })
+      .then(() => idb.entries<Baseline>('baselines'))
+      .then((bs) => setStoredBaselines(bs.map(([, v]) => v)))
       .catch(() => setStorageError('Browser storage (IndexedDB) is unavailable, so metadata edits and snapshots will not be saved. Private browsing can cause this.'));
   }, []);
 
@@ -237,6 +249,54 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     return dedupeDaily([...mine, currentSnap]);
   }, [currentSnap, storedSnaps]);
 
+  const baselineTenant = dataset?.source === 'live' ? settings.tenantId : undefined;
+  const currentBaseline = useMemo(
+    () => (dataset ? makeBaseline(allApps, dataset.asOf, dataset.source, { tenantId: baselineTenant }) : null),
+    [allApps, dataset, baselineTenant],
+  );
+
+  const storedBaselinesRef = useRef<Baseline[]>([]);
+  useEffect(() => { storedBaselinesRef.current = storedBaselines; }, [storedBaselines]);
+
+  // Save an automatic per-app baseline after each live collection (one per day, newest 12 kept).
+  useEffect(() => {
+    if (!currentBaseline || currentBaseline.source !== 'live' || !settings.saveBaselines) return;
+    const b = currentBaseline;
+    idb.put('baselines', b.id, b)
+      .then(async () => {
+        const prune = new Set(autoToPrune([...storedBaselinesRef.current.filter((x) => x.id !== b.id), b], b.tenantId));
+        for (const id of prune) await idb.del('baselines', id);
+        setStoredBaselines((prev) => [...prev.filter((x) => x.id !== b.id && !prune.has(x.id)), b]);
+      })
+      .catch(() => {});
+  }, [currentBaseline, settings.saveBaselines]);
+
+  const baselines = useMemo(() => {
+    if (!currentBaseline) return [];
+    const mine = storedBaselines.filter((b) => b.source === currentBaseline.source && b.tenantId === currentBaseline.tenantId && b.id !== currentBaseline.id);
+    const list = currentBaseline.source === 'demo' ? [demoBaseline(currentBaseline, settings.scoring.tiers), ...mine] : mine;
+    return list.sort((a, b) => b.asOf.localeCompare(a.asOf));
+  }, [currentBaseline, storedBaselines, settings.scoring.tiers]);
+
+  const saveBaseline = useCallback(async (label: string) => {
+    if (!currentBaseline) return;
+    const b: Baseline = { ...currentBaseline, kind: 'manual', id: `manual:${currentBaseline.source}:${currentBaseline.tenantId ?? 'demo'}:${new Date().toISOString()}`, label: label.trim() || `Saved ${new Date().toISOString().slice(0, 10)}` };
+    await idb.put('baselines', b.id, b);
+    setStoredBaselines((prev) => [...prev, b]);
+  }, [currentBaseline]);
+  const importBaseline = useCallback(async (b: Baseline) => {
+    await idb.put('baselines', b.id, b);
+    setStoredBaselines((prev) => [...prev.filter((x) => x.id !== b.id), b]);
+  }, []);
+  const deleteBaseline = useCallback(async (id: string) => {
+    await idb.del('baselines', id);
+    setStoredBaselines((prev) => prev.filter((x) => x.id !== id));
+  }, []);
+  const clearBaselines = useCallback(async () => {
+    await idb.clear('baselines');
+    setStoredBaselines([]);
+  }, []);
+
   const agentResult = useMemo(() => (dataset?.agents ? applyOverrides(dataset.agents.graph, agentOverrides) : null), [dataset, agentOverrides]);
   const agentRows = useMemo<AgentRow[]>(() => {
     if (!agentResult) return [];
@@ -310,6 +370,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     collectLive: () => void collectLive(),
     localMetadata, saveMetadata, importMetadata: importMeta, clearMetadata,
     snapshots, clearSnapshots, storageError,
+    currentBaseline, baselines, saveBaseline, importBaseline, deleteBaseline, clearBaselines,
     agentGraph: agentResult?.graph ?? null, agentRows, agentOverrides, agentOverridesUnmatched: agentResult?.unmatched ?? [], saveAgentOverrides,
     signIn: () => {
       if (!authCfg) return;

@@ -1,5 +1,5 @@
 import {
-  AlertTriangle, Bot, Boxes, Building2, Clock, FileBarChart, Gauge, KeyRound, LayoutGrid, LogIn, RefreshCcw,
+  AlertTriangle, Bot, GitCompare, Boxes, Building2, Clock, FileBarChart, Gauge, KeyRound, LayoutGrid, LogIn, RefreshCcw,
   Rocket, Settings as SettingsIcon, Users,
   type LucideIcon,
 } from 'lucide-react';
@@ -14,6 +14,7 @@ export interface NavItem {
 
 export const NAV: NavItem[] = [
   { id: 'overview', path: '/', label: 'Overview', icon: Gauge },
+  { id: 'drift', path: '/drift', label: 'Drift since baseline', icon: GitCompare },
   { id: 'inventory', path: '/inventory', label: 'Inventory', icon: LayoutGrid },
   { id: 'permissions', path: '/permissions', label: 'Permissions Risk', icon: AlertTriangle },
   { id: 'credentials', path: '/credentials', label: 'Credentials', icon: KeyRound },

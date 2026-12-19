@@ -17,7 +17,7 @@ const CSA_FIELDS: [keyof CsaMapping, string][] = [
 ];
 
 export function LocalDataSettings({ Card }: { Card: (p: { title: string; children: ReactNode; action?: ReactNode }) => ReactNode }) {
-  const { settings, updateSettings, localMetadata, importMetadata: applyImport, clearMetadata, allApps, snapshots, clearSnapshots, storageError, dataset } = useAppData();
+  const { settings, updateSettings, localMetadata, importMetadata: applyImport, clearMetadata, allApps, snapshots, clearSnapshots, storageError, dataset, baselines, clearBaselines } = useAppData();
   const fileRef = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState<ImportResult | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -109,6 +109,19 @@ export function LocalDataSettings({ Card }: { Card: (p: { title: string; childre
           Save a snapshot after each live collection
         </label>
         <button className="btn mt-3" onClick={() => { if (window.confirm('Delete all saved snapshots from this browser?')) void clearSnapshots(); }}>Delete all snapshots</button>
+      </Card>
+
+      <Card title="Drift baselines" action={<span className="text-xs muted">{baselines.filter((b) => b.source === 'live').length} saved for this tenant</span>}>
+        <p className="mb-3 text-sm muted">
+          A baseline records each app's credentials, permissions, owners, directory roles and risk band, so the Drift page can show what changed.
+          One is saved automatically after each live collection (one per day, newest 12 kept). Baselines you save or import by hand are kept until you delete them.
+          They stay in this browser and include app and owner names.
+        </p>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={settings.saveBaselines} onChange={(e) => updateSettings({ saveBaselines: e.target.checked })} />
+          Save a baseline after each live collection
+        </label>
+        <button className="btn mt-3" onClick={() => { if (window.confirm('Delete all saved baselines (every tenant) from this browser?')) void clearBaselines(); }}>Delete all baselines</button>
       </Card>
     </>
   );

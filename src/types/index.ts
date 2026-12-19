@@ -15,6 +15,7 @@ export type SsoMode = 'saml' | 'oidc' | 'password' | 'linked' | 'notSupported' |
 
 export type SectionId =
   | 'overview'
+  | 'drift'
   | 'inventory'
   | 'permissions'
   | 'credentials'
