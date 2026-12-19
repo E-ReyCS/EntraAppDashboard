@@ -1,10 +1,11 @@
 import { LogIn, LogOut, Menu, Moon, RefreshCw, Sun, X } from 'lucide-react';
 import { useState } from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 import clsx from 'clsx';
 import { AppDrawer } from '../components/AppDrawer';
 import { useAppData } from '../store/AppData';
-import { APP_ICON, NAV } from './nav';
+import { APP_ICON } from './nav';
+import { SidebarNav } from './SidebarNav';
 import { NoData } from './NoData';
 import { StatusBanners } from './StatusBanners';
 
@@ -33,30 +34,9 @@ export function Layout() {
             <X className="size-5" />
           </button>
         </div>
-        <nav aria-label="Sections" className="p-2">
-          <ul className="space-y-0.5">
-            {NAV.map((n) => (
-              <li key={n.id}>
-                <NavLink
-                  to={n.path}
-                  end={n.path === '/'}
-                  onClick={() => setNavOpen(false)}
-                  className={({ isActive }) =>
-                    clsx(
-                      'flex items-center gap-2.5 rounded-md px-3 py-2 text-sm',
-                      isActive
-                        ? 'bg-blue-50 font-medium text-blue-700 dark:bg-blue-950 dark:text-blue-300'
-                        : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800',
-                    )
-                  }
-                >
-                  <n.icon className="size-4" aria-hidden />
-                  <span className="flex-1">{n.label}</span>
-                </NavLink>
-              </li>
-            ))}
-          </ul>
-        </nav>
+        <div className="overflow-y-auto" style={{ maxHeight: 'calc(100vh - 3.5rem)' }}>
+          <SidebarNav onNavigate={() => setNavOpen(false)} />
+        </div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
