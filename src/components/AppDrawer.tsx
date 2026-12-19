@@ -1,6 +1,6 @@
-import { ExternalLink, X } from 'lucide-react';
+import { ExternalLink, Siren, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { findEscalationPaths } from '../escalation/paths';
 import { BAND_CLASS, BAND_LABEL } from '../lib/format';
 import { PathView } from '../sections/escalation/PathView';
@@ -21,6 +21,7 @@ export function AppDrawer() {
     [selectedAppId, allApps, dataset?.roleHolders, settings.scoring.tiers],
   );
   const takeover = escalation?.targets.find((t) => t.app.appId === selectedAppId);
+  const navigate = useNavigate();
   const closeRef = useRef<HTMLButtonElement>(null);
 
   const panelRef = useRef<HTMLDivElement>(null);
@@ -95,6 +96,12 @@ export function AppDrawer() {
               {app.spId && <PortalLink href={portal.enterpriseApp(app.spId, app.appId)}>Enterprise app</PortalLink>}
               {app.appObjectId && <PortalLink href={portal.appRegistration(app.appId)}>App registration</PortalLink>}
               {app.appObjectId && <PortalLink href={portal.appCredentials(app.appId)}>Certificates & secrets</PortalLink>}
+              <button
+                className="ml-auto inline-flex items-center gap-1 rounded-md border border-red-300 px-2 py-0.5 text-sm font-medium text-red-700 hover:bg-red-50 dark:border-red-800 dark:text-red-300 dark:hover:bg-red-950"
+                onClick={() => { openApp(null); navigate(`/incident/${app.appId}`); }}
+              >
+                <Siren className="size-4" aria-hidden /> Respond to compromise
+              </button>
             </div>
           </Section>
 

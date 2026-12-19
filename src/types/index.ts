@@ -17,6 +17,7 @@ export type SectionId =
   | 'overview'
   | 'drift'
   | 'escalation'
+  | 'incident'
   | 'inventory'
   | 'permissions'
   | 'credentials'
