@@ -22,7 +22,7 @@ export const NAV: NavItem[] = [
   { id: 'sso', path: '/sso', label: 'SSO Health', icon: LogIn },
   { id: 'agents', path: '/agents', label: 'AI Agents: Blast Radius', icon: Bot },
   { id: 'provisioning', path: '/provisioning', label: 'Provisioning (SCIM)', icon: RefreshCcw },
-  { id: 'stale', path: '/stale', label: 'Stale Apps', icon: Clock },
+  { id: 'stale', path: '/stale', label: 'Stale Apps & Cleanup', icon: Clock },
   { id: 'ownership', path: '/ownership', label: 'Ownership & Governance', icon: Users },
   { id: 'vendors', path: '/vendors', label: 'Third-Party / Vendors', icon: Building2 },
   { id: 'modernization', path: '/modernization', label: 'Modernization', icon: Rocket },

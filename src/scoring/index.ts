@@ -25,3 +25,5 @@ export function scoreApps(apps: AppRecord[], cfg: ScoringConfig, now: Date, avai
 }
 export * from './views';
 export * from './sections';
+export * from './cleanup';
+export * from './expiry';

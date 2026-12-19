@@ -8,6 +8,7 @@ import { fmtDate } from '../../lib/dates';
 import { TIER_LABEL } from '../../lib/format';
 import { activeOwners, isDeadApp, staleAction, staleBucket, STALE_BUCKETS, tierRank, type StaleAction } from '../../scoring';
 import { useAppData } from '../../store/AppData';
+import { CleanupQueue } from './CleanupQueue';
 import { UNKNOWN, type ScoredApp } from '../../types';
 
 interface StaleRow { app: ScoredApp; action: StaleAction; days: number | null }
@@ -91,7 +92,8 @@ export function Stale() {
   if (!available) {
     return (
       <div className="space-y-4">
-        <PageHeader title="Stale Apps" />
+        <PageHeader title="Stale Apps & Cleanup" />
+        <CleanupQueue />
         <div className="card text-sm">Sign-in activity isn't available for this tenant (it needs the right licence and role), so stale apps can't be identified. Dead apps are still listed below.</div>
         {deadSection}
       </div>
@@ -100,7 +102,9 @@ export function Stale() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Stale Apps" description="Unused apps are attack surface to clean up. They're scored as hygiene, not high risk, unless they also hold risky permissions." />
+      <PageHeader title="Stale Apps & Cleanup" description="Unused and orphaned apps are attack surface to clean up. They're scored as hygiene, not high risk, unless they also hold risky permissions." />
+      <CleanupQueue />
+      <h2 className="pt-2 font-medium">By days since last sign-in</h2>
       <div className="grid grid-cols-3 gap-3 md:grid-cols-6">
         {STALE_BUCKETS.map((b) => (
           <Stat key={b} label={`No sign-in ${b}d+`} value={rows.filter((r) => inBucket(r, b)).length} tone={b >= 90 ? 'warn' : 'neutral'} onClick={() => setBucket(b)} active={bucket === b} />

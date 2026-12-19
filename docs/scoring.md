@@ -212,3 +212,24 @@ Each Tier-0 app gets the worst severity of its findings:
 | Reachable through a group | Medium |
 | Admin role scoped to the app | Medium |
 
+## Cleanup queue
+
+An app (not Microsoft first-party) joins the queue when it has no active owner, no sign-ins for 90+ days (or never), only expired credentials, or requires assignment with nobody assigned. Points rank the queue:
+
+| Reason | Points |
+|---|---|
+| Never signed in | 30 |
+| No owner, or every owner disabled or deleted | 25 |
+| No sign-in for 90+ days | 25 |
+| All credentials expired | 20 |
+| Nobody assigned (assignment required) | 15 |
+| Some expired credentials left behind | 5 |
+| Disabled but not removed | 5 |
+| Risk band: Critical / High / Medium | +25 / +15 / +5 |
+
+60 or more is **P1**, 35–59 is **P2**, below that **P3**. The suggested action reuses the Stale Apps rules for unused apps, otherwise "Find an owner", "Assign users or remove" or "Remove expired credentials". The ticket export assigns each ticket to the first active technical owner, else the business owner from metadata.
+
+## Expiry calendar
+
+Credentials that expire within the chosen window (30–365 days) are grouped under each active owner that is a person. Credentials on apps with no such owner are listed first under "(no active owner)". The .ics export holds one all-day event per credential on its expiry date, with reminders 14 days and 1 day before, and a link to the app's certificates and secrets page.
+

@@ -11,6 +11,7 @@ import { fmtDate } from '../../lib/dates';
 import { credentialRows, expiryTimeline, type CredentialRow } from '../../scoring';
 import type { CredStatus } from '../../scoring';
 import { useAppData } from '../../store/AppData';
+import { ExpiryCalendar } from './ExpiryCalendar';
 
 const STATUS: Record<CredStatus, { label: string; cls: string }> = {
   expired: { label: 'Expired', cls: 'bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300' },
@@ -83,6 +84,7 @@ export function Credentials() {
         <h2 id="timeline-h" className="mb-2 font-medium">Expiry timeline (next 12 months)</h2>
         <BarList title="Credentials by expiry month" data={timeline} />
       </section>
+      <ExpiryCalendar rows={all} />
       <Chips
         label="Credential view"
         value={view}

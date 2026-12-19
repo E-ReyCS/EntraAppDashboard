@@ -26,10 +26,10 @@ See [SECURITY.md](SECURITY.md) for the full security model, including the Conten
 | **Inventory** | Every app with filters, search, column picker, sorting and CSV/XLSX export |
 | **Permissions Risk** | High and Critical permissions, application vs delegated, admin vs user consent, and a permission heatmap |
 | **Escalation Paths** | Who can add a secret to a Tier-0 app and act as it: owners, owners of owner apps (up to 3 hops), admins scoped to the app, plus everyone who can take over any app. Flags people without an admin role on those paths |
-| **Credentials** | Expired and expiring certificates and secrets, long-lived secrets, a 12-month expiry timeline |
+| **Credentials** | Expired and expiring certificates and secrets, long-lived secrets, a 12-month expiry timeline, and an expiry calendar grouped by owner with iCal (.ics) export for everyone or one owner |
 | **SSO Health** | SAML signing certificate status and rollover readiness |
 | **Provisioning (SCIM)** | Quarantined or failing provisioning jobs and recent failures |
-| **Stale Apps** | Apps with no sign-ins for 30 to 365+ days, dead apps, and a suggested action for each |
+| **Stale Apps & Cleanup** | One ranked cleanup queue (no owner, no sign-ins for 90+ days, only expired credentials, nobody assigned) with P1–P3 priority and a ticket export (CSV for Jira, ServiceNow or Azure Boards), plus apps by days since sign-in and dead apps |
 | **Ownership & Governance** | Technical owners (who can manage the app) kept separate from business owners (who is accountable), departed owners, review status |
 | **Third-Party / Vendors** | Apps grouped by vendor, with verification, permissions, consents and review status |
 | **AI Agents: Blast Radius** | Every Copilot Studio, Foundry and Entra Agent ID agent ranked by what it could reach if abused, and who can make it do that. See [AI agents](#ai-agents-blast-radius) |
