@@ -30,6 +30,12 @@ export const AGENT_API_SCOPES = {
   foundry: 'https://ai.azure.com/user_impersonation',
 } as const;
 
+/**
+ * Right-sizing: query Microsoft Graph activity logs in a Log Analytics workspace.
+ * The user also needs Log Analytics Reader (or Reader) on the workspace.
+ */
+export const LOG_ANALYTICS_SCOPE = 'https://api.loganalytics.io/Data.Read';
+
 export type AgentApi = keyof typeof AGENT_API_SCOPES;
 
 // Note: the brief listed Reports.Read.All. It is not needed: the sign-in activity
