@@ -10,7 +10,7 @@ The Entra App Governance Dashboard is a static, browser-only app. Its security m
 - **Incident response stays read-only.** The Incident Response page reads sign-in and audit logs (`AuditLog.Read.All`) and *generates* a PowerShell runbook for an operator to review and run under their own admin session. The dashboard never requests write scopes and never runs the runbook. App names are escaped before they go into the script, and IDs must be GUIDs.
 - **Tokens stay in session storage.** The MSAL cache uses `sessionStorage`, so tokens are gone when the tab closes.
 - **Strict Content Security Policy** in the production build:
-  `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://login.microsoftonline.com https://graph.microsoft.com; frame-src https://login.microsoftonline.com; object-src 'none'; base-uri 'self'; form-action 'self'`.
+  `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://login.microsoftonline.com https://graph.microsoft.com https://management.azure.com https://api.powerplatform.com https://*.services.ai.azure.com https://api.loganalytics.io; frame-src https://login.microsoftonline.com; object-src 'none'; base-uri 'self'; form-action 'self'`.
   `style-src 'unsafe-inline'` is there for chart libraries that set inline styles. Scripts are never inline.
 - **No CDNs.** Every dependency is bundled at build time.
 - **Export safety.** CSV exports prefix cells that start with `=`, `+`, `-`, `@`, tab or carriage return, which stops spreadsheet formula injection. XLSX cells are written as plain values, never formulas.
@@ -20,6 +20,7 @@ The Entra App Governance Dashboard is a static, browser-only app. Its security m
 
 - Register the app as a **Single-page application** with only the documented delegated permissions, and grant admin consent only for those.
 - The Escalation Paths page reads role assignments and resolves the names of admins holding app-takeover roles (`/directoryObjects/{id}`, GET only). PIM-eligible assignments need the optional `RoleEligibilitySchedule.Read.Directory` scope.
+- Permission Right-sizing sends one read-only query to the Log Analytics query API (`api.loganalytics.io`, POST to `/v1/workspaces/{id}/query` only, with the optional `Data.Read` scope). The client refuses any other host or endpoint. The result stays in memory and is never saved.
 - Sign in with a least-privileged account. **Global Reader** is enough for everything except custom security attributes (which need **Attribute Assignment Reader**).
 - Consider requiring user assignment on the enterprise app, so that only the governance team can sign in to it.
 - Exported reports contain tenant data. Store and share them the same way you'd treat any other directory export.

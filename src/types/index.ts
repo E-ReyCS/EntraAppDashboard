@@ -19,6 +19,7 @@ export type SectionId =
   | 'escalation'
   | 'incident'
   | 'workloadCa'
+  | 'rightSizing'
   | 'inventory'
   | 'permissions'
   | 'credentials'

@@ -25,6 +25,7 @@ See [SECURITY.md](SECURITY.md) for the full security model, including the Conten
 | **Drift since baseline** | What changed since a saved baseline: new apps, credentials, high-risk permissions, owners, directory roles and risk band moves, worst first. Baselines save after each live collection, and can be saved, exported and imported by hand |
 | **Inventory** | Every app with filters, search, column picker, sorting and CSV/XLSX export |
 | **Permissions Risk** | High and Critical permissions, application vs delegated, admin vs user consent, and a permission heatmap |
+| **Permission Right-sizing** | Compares the Microsoft Graph permissions each app holds with the Graph calls it actually made (Microsoft Graph activity logs in Log Analytics), and suggests what to remove and the narrowest permission that still covers each call. Flags apps that made no Graph calls at all. Query the workspace from the dashboard or import the query result as CSV |
 | **Escalation Paths** | Who can add a secret to a Tier-0 app and act as it: owners, owners of owner apps (up to 3 hops), admins scoped to the app, plus everyone who can take over any app. Flags people without an admin role on those paths |
 | **Credentials** | Expired and expiring certificates and secrets, long-lived secrets, a 12-month expiry timeline, and an expiry calendar grouped by owner with iCal (.ics) export for everyone or one owner |
 | **SSO Health** | SAML signing certificate status and rollover readiness |
@@ -109,6 +110,8 @@ Scoring is in [docs/scoring.md](docs/scoring.md#ai-agent-blast-radius). The data
    |---|---|
    | `Synchronization.Read.All` | Provisioning (SCIM) job status |
    | `CustomSecAttributeAssignment.Read.All` | Reading metadata from custom security attributes |
+   | `RoleEligibilitySchedule.Read.Directory` | PIM-eligible admins on the Escalation Paths page (needs Entra ID P2) |
+   | Log Analytics API `Data.Read` | Permission Right-sizing: querying Microsoft Graph activity logs in your Log Analytics workspace. You also need Log Analytics Reader on the workspace. Without it, copy the query, run it in the Azure portal and import the CSV |
 
    For **AI agents** (turn on in Settings → AI agents), add these delegated permissions. Each API is a separate token audience on the same app registration. If an API doesn't appear under **APIs my organization uses**, its service principal may need creating first (for the Power Platform API, `New-MgServicePrincipal -AppId 8578e004-a5c6-46e7-913e-12f58912df43`).
 

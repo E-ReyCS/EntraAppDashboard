@@ -1,5 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { agentApis, apiTokenGetter, getMsal, signIn as msalSignIn, signOut as msalSignOut, tokenGetter, type AuthConfig } from '../auth/msal';
+import { agentApis, apiTokenGetter, getMsal, logAnalyticsTokenGetter, signIn as msalSignIn, signOut as msalSignOut, tokenGetter, type AuthConfig } from '../auth/msal';
+import type { ReadClient } from '../api/readClient';
+import { demoGraphUsage } from '../demo/graphUsage';
+import type { GraphUsageData } from '../rightsizing/analyze';
+import { logAnalyticsClient } from '../rightsizing/source';
 import { armClient, foundryClient, powerPlatformClient } from '../api/readClient';
 import { collectAgents } from '../agents/collect';
 import { agents as agentNodes, type AgentGraph, type AgentNode } from '../agents/model';
@@ -63,6 +67,11 @@ interface AppDataValue {
   clearBaselines: () => Promise<void>;
   /** A read-only Graph client for the signed-in user, or null in demo mode / signed out. */
   getGraphClient: () => GraphClient | null;
+  /** Right-sizing: Graph usage for the current dataset (synthetic in demo mode), kept in memory only. */
+  graphUsage: GraphUsageData | null;
+  setGraphUsage: (u: GraphUsageData | null) => void;
+  /** Read-only Log Analytics query client, or null when signed out, in demo mode or not enabled in Settings. */
+  getLogAnalyticsClient: () => ReadClient | null;
   /** Agent blast radius: graph after overrides, and one scored row per agent (highest score first). */
   agentGraph: AgentGraph | null;
   agentRows: AgentRow[];
@@ -97,6 +106,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const [storageError, setStorageError] = useState<string | null>(null);
   const [agentOverrides, setAgentOverrides] = useState<AgentOverridesFile | null>(null);
   const [storedBaselines, setStoredBaselines] = useState<Baseline[]>([]);
+  const [loadedUsage, setLoadedUsage] = useState<{ ds: Dataset | null; data: GraphUsageData | null } | null>(null);
 
   // Load local metadata and snapshots from IndexedDB once.
   useEffect(() => {
@@ -221,6 +231,10 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     const fromCsa = dataset.csa && settings.features.customSecurityAttributes ? csaMetadata(dataset.csa, settings.csa) : {};
     return applyMetadata(applyMetadata(dataset.apps, fromCsa), localMetadata);
   }, [dataset, settings.csa, settings.features.customSecurityAttributes, localMetadata]);
+
+  const demoUsage = useMemo(() => (dataset?.source === 'demo' ? demoGraphUsage(dataset.apps, new Date(dataset.asOf)) : null), [dataset]);
+  // Loaded usage belongs to the dataset it was loaded for; a new collection drops it.
+  const graphUsage = loadedUsage && loadedUsage.ds === dataset ? loadedUsage.data : demoUsage;
 
   const allApps = useMemo(
     () => (dataset ? scoreApps(enriched, settings.scoring, now, dataset.availability) : []),
@@ -378,6 +392,9 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     snapshots, clearSnapshots, storageError,
     currentBaseline, baselines, saveBaseline, importBaseline, deleteBaseline, clearBaselines,
     agentGraph: agentResult?.graph ?? null, agentRows, agentOverrides, agentOverridesUnmatched: agentResult?.unmatched ?? [], saveAgentOverrides,
+    graphUsage,
+    setGraphUsage: (data) => setLoadedUsage({ ds: dataset, data }),
+    getLogAnalyticsClient: () => (authCfg && account && dataset?.source === 'live' && settings.features.logAnalytics ? logAnalyticsClient(logAnalyticsTokenGetter(authCfg)) : null),
     getGraphClient: () => (authCfg && account && dataset?.source === 'live' ? new GraphClient({ getToken: tokenGetter(authCfg) }) : null),
     signIn: () => {
       if (!authCfg) return;

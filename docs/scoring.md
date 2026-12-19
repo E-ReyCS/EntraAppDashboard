@@ -253,3 +253,19 @@ An app is a privileged gap when it isn't covered and holds a High or Critical ap
 ## Vendor consent timeline
 
 For each vendor, the timeline merges successful consent, permission grant and app role assignment audit events that target one of its apps (as far back as the audit log goes, 30 days at most) with the creation date of each application permission grant, which goes back further. Delegated grants have no creation date in Graph, so older delegated consents show without a date.
+
+## Permission right-sizing
+
+Source: Microsoft Graph activity logs (`MicrosoftGraphActivityLogs` in Log Analytics), successful calls only (status 200–399), aggregated by app, permission type (application when the call has no user, delegated otherwise), method and path. Paths are normalized: host, version and query string removed, IDs replaced with `{id}`, `/me` treated as `/users/{id}`.
+
+Each call is matched to the first rule in [src/config/graphPermissionMap.ts](../src/config/graphPermissionMap.ts), which lists the permissions that allow it from least to most privileged. GET is a read; POST, PATCH, PUT and DELETE are writes, except POSTs that only read (such as `getByIds` or running a hunting query).
+
+For each app and permission type:
+
+- **Suggested set**: the calls with the fewest options are covered first, each by the least privileged permission that allows it, reusing a permission already picked when it covers the call.
+- **Needed**: the permission is in the suggested set.
+- **Replace with narrower**: the permission allowed some calls, but the suggested set covers them with narrower permissions.
+- **Not used**: no call needed it.
+- **Unclear**: no mapped call needed it, but some calls couldn't be mapped, so it might be needed.
+
+Calls that match no rule, or that no held permission explains, make the evidence "Some calls not mapped" and nothing is called unused. `openid`, `profile`, `email`, `offline_access` and `User.Read` are never flagged. Only Microsoft Graph permissions are checked; other APIs (Exchange, SharePoint REST) aren't in these logs.

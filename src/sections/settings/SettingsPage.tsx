@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { redirectUri } from '../../auth/msal';
-import { BASE_SCOPES, OPTIONAL_SCOPES } from '../../config/scopes';
+import { BASE_SCOPES, LOG_ANALYTICS_SCOPE, OPTIONAL_SCOPES } from '../../config/scopes';
 import { DEFAULT_SCORING, type ScoringConfig, type TierMap } from '../../config/defaults';
 import { useAppData } from '../../store/AppData';
 import { LocalDataSettings } from './LocalDataSettings';
@@ -113,6 +113,10 @@ export function SettingsPage() {
           <label className="mt-1 flex items-center gap-2">
             <input type="checkbox" checked={settings.features.roleEligibility} onChange={(e) => updateSettings({ features: { ...settings.features, roleEligibility: e.target.checked } })} />
             PIM-eligible admins in escalation paths <code className="text-xs">{OPTIONAL_SCOPES.roleEligibility}</code>
+          </label>
+          <label className="mt-1 flex items-center gap-2">
+            <input type="checkbox" checked={settings.features.logAnalytics} onChange={(e) => updateSettings({ features: { ...settings.features, logAnalytics: e.target.checked } })} />
+            Graph activity logs for right-sizing <code className="text-xs">{LOG_ANALYTICS_SCOPE}</code>
           </label>
         </div>
       </Card>

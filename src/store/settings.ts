@@ -7,7 +7,9 @@ export interface Settings {
   tenantId: string;
   hideMicrosoft: boolean;
   theme: 'light' | 'dark' | 'system';
-  features: { provisioningJobs: boolean; customSecurityAttributes: boolean; roleEligibility: boolean };
+  features: { provisioningJobs: boolean; customSecurityAttributes: boolean; roleEligibility: boolean; logAnalytics: boolean };
+  /** Right-sizing: Log Analytics workspace that receives Microsoft Graph activity logs. */
+  rightSizing: { workspaceId: string; days: number };
   /** Agent blast radius sources. Off by default: each source adds a delegated scope. */
   agents: AgentSources;
   scoring: ScoringConfig;
@@ -27,7 +29,8 @@ export function defaultSettings(): Settings {
     tenantId: import.meta.env.VITE_TENANT_ID ?? '',
     hideMicrosoft: true,
     theme: 'system',
-    features: { provisioningJobs: false, customSecurityAttributes: false, roleEligibility: false },
+    features: { provisioningJobs: false, customSecurityAttributes: false, roleEligibility: false, logAnalytics: false },
+    rightSizing: { workspaceId: '', days: 30 },
     agents: { enabled: false, copilotStudio: true, foundry: true, azure: true },
     scoring: structuredClone(DEFAULT_SCORING),
     csa: { ...EMPTY_CSA_MAPPING },
@@ -50,6 +53,7 @@ export function loadSettings(): Settings {
       tenantId: s.tenantId || d.tenantId,
       features: { ...d.features, ...s.features },
       agents: { ...d.agents, ...s.agents },
+      rightSizing: { ...d.rightSizing, ...s.rightSizing },
       csa: { ...d.csa, ...s.csa },
       scoring: {
         tiers: { ...d.scoring.tiers, ...s.scoring?.tiers },

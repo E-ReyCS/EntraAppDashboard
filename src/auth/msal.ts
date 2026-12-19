@@ -8,12 +8,12 @@ import {
   PublicClientApplication,
   type AccountInfo,
 } from '@azure/msal-browser';
-import { AGENT_API_SCOPES, BASE_SCOPES, OPTIONAL_SCOPES, type AgentApi } from '../config/scopes';
+import { AGENT_API_SCOPES, BASE_SCOPES, LOG_ANALYTICS_SCOPE, OPTIONAL_SCOPES, type AgentApi } from '../config/scopes';
 
 export interface AuthConfig {
   clientId: string;
   tenantId: string;
-  features: { provisioningJobs: boolean; customSecurityAttributes: boolean; roleEligibility?: boolean };
+  features: { provisioningJobs: boolean; customSecurityAttributes: boolean; roleEligibility?: boolean; logAnalytics?: boolean };
   /** Agent blast radius sources (each adds a delegated scope). */
   agents?: AgentSources;
 }
@@ -89,7 +89,8 @@ export async function signIn(cfg: AuthConfig): Promise<void> {
   const { pca, ready } = getMsal(cfg);
   await ready;
   // Ask for consent to the other APIs up front so later silent token calls work.
-  const extra = agentApis(cfg).map((a) => AGENT_API_SCOPES[a]);
+  const extra: string[] = agentApis(cfg).map((a) => AGENT_API_SCOPES[a]);
+  if (cfg.features.logAnalytics) extra.push(LOG_ANALYTICS_SCOPE);
   await pca.loginRedirect({ scopes: scopesFor(cfg), extraScopesToConsent: extra.length ? extra : undefined, redirectStartPage: appBaseUrl() });
 }
 
@@ -108,6 +109,11 @@ export function tokenGetter(cfg: AuthConfig): () => Promise<string> {
 export function apiTokenGetter(cfg: AuthConfig, api: AgentApi): () => Promise<string> {
   // No redirect here: a missing consent for an optional source becomes a warning, not a page reload.
   return tokenFor(cfg, [AGENT_API_SCOPES[api]], false);
+}
+
+/** Token for the Log Analytics query API (right-sizing). */
+export function logAnalyticsTokenGetter(cfg: AuthConfig): () => Promise<string> {
+  return tokenFor(cfg, [LOG_ANALYTICS_SCOPE], false);
 }
 
 function tokenFor(cfg: AuthConfig, scopes: string[], redirect: boolean): () => Promise<string> {
