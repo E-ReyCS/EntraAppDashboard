@@ -4,7 +4,7 @@
 
 The Entra App Governance Dashboard is a static, browser-only app. Its security model is simple by design:
 
-- **No backend, no database, no telemetry.** The site is static files. Graph data is held in memory for the session. Optional local metadata and trend snapshots go into this browser's IndexedDB. Nothing is sent anywhere except Microsoft Graph (`graph.microsoft.com`) and the Microsoft sign-in endpoint (`login.microsoftonline.com`).
+- **No backend, no database, no telemetry.** The site is static files. Graph data is held in memory for the session. Optional local metadata, trend snapshots and drift baselines go into this browser's IndexedDB. Drift baselines hold app names, credential IDs and expiry dates, permission names and owner names (never secret values); an exported baseline file should be handled like any other directory export. Nothing is sent anywhere except Microsoft Graph (`graph.microsoft.com`) and the Microsoft sign-in endpoint (`login.microsoftonline.com`).
 - **Delegated permissions only.** Sign-in uses MSAL.js with the authorization code flow and PKCE. There's no client secret and no application permission. The app can only see what the signed-in user can see.
 - **Read-only.** Every Graph scope the app requests is `*.Read.*`. The code only issues GET requests (plus `$batch` POSTs containing GET requests). The Graph client refuses any URL that isn't Graph.
 - **Tokens stay in session storage.** The MSAL cache uses `sessionStorage`, so tokens are gone when the tab closes.

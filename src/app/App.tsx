@@ -13,6 +13,7 @@ import { Provisioning } from '../sections/provisioning/Provisioning';
 import { Vendors } from '../sections/vendors/Vendors';
 import { Modernization } from '../sections/modernization/Modernization';
 import { Reports } from '../sections/reports/Reports';
+import { Drift } from '../sections/drift/Drift';
 import { AgentBlastRadius } from '../sections/agents/AgentBlastRadius';
 
 export function App() {
@@ -22,6 +23,7 @@ export function App() {
         <Routes>
           <Route element={<Layout />}>
             <Route index element={<Overview />} />
+            <Route path="drift" element={<Drift />} />
             <Route path="inventory" element={<Inventory />} />
             <Route path="permissions" element={<Permissions />} />
             <Route path="credentials" element={<Credentials />} />

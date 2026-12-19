@@ -13,7 +13,7 @@ A browser-only, read-only dashboard for the security posture of Microsoft Entra 
 - The site is static files. Nothing is sent anywhere except Microsoft Graph and the Microsoft sign-in endpoint. There's no telemetry.
 - Sign-in uses delegated permissions (MSAL, authorization code flow with PKCE), so the dashboard sees only what your account can see. There's no client secret and no application permission.
 - Every scope is read-only, and the app never changes anything in your tenant.
-- Tenant data lives in memory for the session. Optional metadata and trend snapshots are stored in this browser's IndexedDB. Settings live in localStorage. Tokens are kept in sessionStorage.
+- Tenant data lives in memory for the session. Optional metadata, trend snapshots and drift baselines are stored in this browser's IndexedDB. Settings live in localStorage. Tokens are kept in sessionStorage.
 
 See [SECURITY.md](SECURITY.md) for the full security model, including the Content Security Policy.
 
@@ -22,6 +22,7 @@ See [SECURITY.md](SECURITY.md) for the full security model, including the Conten
 | Section | What you get |
 |---|---|
 | **Overview** | Posture score (0–100) with its components, KPIs, top 20 risks, risk bands, SSO modes, posture trend and recent app-management changes |
+| **Drift since baseline** | What changed since a saved baseline: new apps, credentials, high-risk permissions, owners, directory roles and risk band moves, worst first. Baselines save after each live collection, and can be saved, exported and imported by hand |
 | **Inventory** | Every app with filters, search, column picker, sorting and CSV/XLSX export |
 | **Permissions Risk** | High and Critical permissions, application vs delegated, admin vs user consent, and a permission heatmap |
 | **Credentials** | Expired and expiring certificates and secrets, long-lived secrets, a 12-month expiry timeline |
@@ -33,7 +34,7 @@ See [SECURITY.md](SECURITY.md) for the full security model, including the Conten
 | **AI Agents: Blast Radius** | Every Copilot Studio, Foundry and Entra Agent ID agent ranked by what it could reach if abused, and who can make it do that. See [AI agents](#ai-agents-blast-radius) |
 | **Modernization** | Apps with users that lack SSO, MFA or Conditional Access, ranked P1 to P3 with remediation steps |
 | **Reports** | Executive Scorecard (PDF, PPTX), Operations (XLSX), Governance (PDF, XLSX), Audit Export (CSV, XLSX) |
-| **Settings** | Tenant connection, scoring weights, permission tiers, metadata import/export, custom security attribute mapping, snapshots |
+| **Settings** | Tenant connection, scoring weights, permission tiers, metadata import/export, custom security attribute mapping, snapshots, drift baselines |
 
 Click any app to open its detail panel: the risk breakdown, every finding with a recommended action and a deep link into the Entra admin center, owners, permissions, credentials and editable metadata.
 

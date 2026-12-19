@@ -159,3 +159,25 @@ Apps with users that lack SSO, MFA or CA coverage get priority points:
 ## Trend snapshots
 
 After each live collection, the dashboard can save a summary (the posture score, component pass rates and a few counts, with no app details) to IndexedDB. It keeps one per day per tenant. Demo mode shows synthetic weekly history, labelled as such.
+
+## Drift baselines
+
+A baseline records each app's credentials (ID, type, expiry; never the secret), permissions, owners, directory roles, audience, publisher and risk band. The Drift page compares a baseline with the data on screen. By default it picks the newest baseline that is at least 6 days old, or the oldest one if none is.
+
+One baseline is saved automatically after each live collection (one per day per tenant, newest 12 kept). Baselines saved or imported by hand are never pruned. Demo mode shows a synthetic baseline from 7 days earlier.
+
+Each change gets a severity:
+
+| Change | Severity |
+|---|---|
+| New permission | Its tier: Critical, High, Sensitive = Medium, Other = Low |
+| New credential, new owner, app went multi-tenant, app re-enabled | The app's top permission tier when Critical or High, else Medium (re-enabled: Low) |
+| New app | Its top tier when Critical or High, else Medium if it has permissions or credentials, else Low |
+| New directory role | Critical if privileged, else High |
+| Risk band went up | The new band when High or Critical, else Medium |
+| Publisher lost verification or changed | Medium |
+| Last owner removed | Medium |
+| Removals (app, credential, permission, owner, role), app disabled, risk band went down | Low |
+
+The tier used for permission changes comes from the current tier settings, so changing tiers in Settings re-rates old baselines too.
+
