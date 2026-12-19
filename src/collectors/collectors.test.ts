@@ -88,7 +88,7 @@ describe('collectTenant', () => {
 describe('collectRoleHolders', () => {
   it('keeps only app-takeover roles and resolves names with batched GETs', async () => {
     const posts: string[] = [];
-    const fetchImpl = (async (input: string, init?: RequestInit) => {
+    const fetchImpl = (async (_input: string, init?: RequestInit) => {
       const { requests } = JSON.parse(String(init?.body)) as { requests: { id: string; url: string; method: string }[] };
       posts.push(...requests.map((r) => `${r.method} ${r.url}`));
       return json(200, { responses: requests.map((r) => (r.id === 'u-gone'
