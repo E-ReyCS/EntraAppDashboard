@@ -127,6 +127,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       const res = await collectTenant(client, authCfg.tenantId, setCollecting, started, {
         syncJobs: authCfg.features.provisioningJobs,
         customSecurityAttributes: authCfg.features.customSecurityAttributes,
+        roleEligibility: authCfg.features.roleEligibility,
       });
       const norm = normalizeTenant(res.raw);
 
@@ -158,6 +159,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         audits: res.raw.audits ? normalizeAudits(res.raw.audits) : null,
         provisioningEvents: res.raw.provisioning ? normalizeProvisioning(res.raw.provisioning) : null,
         csa: res.raw.csa,
+        roleHolders: res.raw.roleHolders ?? null,
+        roleEligibilityCollected: res.raw.roleEligibilityCollected,
         agents: agentData,
       });
     } catch (e) {

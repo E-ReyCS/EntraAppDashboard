@@ -12,6 +12,8 @@ export const OPTIONAL_SCOPES = {
   customSecurityAttributes: 'CustomSecAttributeAssignment.Read.All',
   /** Agent blast radius: list Entra Agent ID agent identities (Graph v1.0). */
   agentIdentities: 'AgentIdentity.Read.All',
+  /** Escalation paths: include PIM-eligible holders of app-takeover roles (needs Entra ID P2). */
+  roleEligibility: 'RoleEligibilitySchedule.Read.Directory',
 } as const;
 
 /**

@@ -1,4 +1,5 @@
 /** Raw Microsoft Graph shapes (only the properties we select). */
+import type { RoleHolder } from '../types';
 
 export interface GKeyCredential {
   keyId: string;
@@ -140,6 +141,9 @@ export interface RawTenant {
   audits?: GDirectoryAudit[] | null;
   /** Provisioning job status by SP object id (only when the optional scope is enabled). */
   syncJobs?: Map<string, GSyncJob[]>;
+  /** Holders of app-takeover roles, with names resolved. null = unavailable. */
+  roleHolders?: RoleHolder[] | null;
+  roleEligibilityCollected?: boolean;
   /** Only when the optional custom security attributes feature is on. */
   csa?: { id: string; appId: string; customSecurityAttributes?: Record<string, Record<string, unknown> | null> | null }[];
 }

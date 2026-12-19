@@ -25,6 +25,7 @@ See [SECURITY.md](SECURITY.md) for the full security model, including the Conten
 | **Drift since baseline** | What changed since a saved baseline: new apps, credentials, high-risk permissions, owners, directory roles and risk band moves, worst first. Baselines save after each live collection, and can be saved, exported and imported by hand |
 | **Inventory** | Every app with filters, search, column picker, sorting and CSV/XLSX export |
 | **Permissions Risk** | High and Critical permissions, application vs delegated, admin vs user consent, and a permission heatmap |
+| **Escalation Paths** | Who can add a secret to a Tier-0 app and act as it: owners, owners of owner apps (up to 3 hops), admins scoped to the app, plus everyone who can take over any app. Flags people without an admin role on those paths |
 | **Credentials** | Expired and expiring certificates and secrets, long-lived secrets, a 12-month expiry timeline |
 | **SSO Health** | SAML signing certificate status and rollover readiness |
 | **Provisioning (SCIM)** | Quarantined or failing provisioning jobs and recent failures |

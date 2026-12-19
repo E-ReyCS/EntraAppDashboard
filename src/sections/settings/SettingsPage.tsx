@@ -110,6 +110,10 @@ export function SettingsPage() {
             <input type="checkbox" checked={settings.features.customSecurityAttributes} onChange={(e) => updateSettings({ features: { ...settings.features, customSecurityAttributes: e.target.checked } })} />
             Custom security attributes <code className="text-xs">{OPTIONAL_SCOPES.customSecurityAttributes}</code>
           </label>
+          <label className="mt-1 flex items-center gap-2">
+            <input type="checkbox" checked={settings.features.roleEligibility} onChange={(e) => updateSettings({ features: { ...settings.features, roleEligibility: e.target.checked } })} />
+            PIM-eligible admins in escalation paths <code className="text-xs">{OPTIONAL_SCOPES.roleEligibility}</code>
+          </label>
         </div>
       </Card>
 

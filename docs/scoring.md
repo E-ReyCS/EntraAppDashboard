@@ -181,3 +181,34 @@ Each change gets a severity:
 
 The tier used for permission changes comes from the current tier settings, so changing tiers in Settings re-rates old baselines too.
 
+## Escalation paths
+
+Whoever can add a secret or certificate to an app can sign in as it and use all its permissions. The Escalation Paths page finds who can do that to Tier-0 apps.
+
+**Tier-0 app**: holds a Critical-tier application permission, or a privileged directory role. A toggle adds apps with High-tier application permissions.
+
+**App-specific paths** (walked backwards up to 3 steps, never in a loop):
+
+- Owners of the app registration, and owners of the enterprise app (service principal). Someone who owns both is listed once.
+- When an owner is another app, that app's owners, and so on.
+- Application Administrator, Cloud Application Administrator or Global Administrator scoped to that app.
+
+**Can take over any app** (listed once, not per app):
+
+- Global Administrator, Application Administrator, Cloud Application Administrator (direct).
+- Privileged Role Administrator (after assigning itself one of those roles).
+- Apps with the application permission Application.ReadWrite.All (direct), AppRoleAssignment.ReadWrite.All or RoleManagement.ReadWrite.Directory (after granting itself more), and apps holding the roles above. Their owners are listed as paths too.
+
+PIM-eligible assignments are included only when the optional `RoleEligibilitySchedule.Read.Directory` scope is turned on in Settings (needs Entra ID P2). Group members are not expanded: a group on a path means every member inherits it.
+
+Each Tier-0 app gets the worst severity of its findings:
+
+| Finding | Severity |
+|---|---|
+| The app can itself take over other apps | Critical |
+| People without a tenant-wide admin role can take it over | High |
+| Owned by another app | High |
+| Disabled or deleted owner still listed | Medium |
+| Reachable through a group | Medium |
+| Admin role scoped to the app | Medium |
+

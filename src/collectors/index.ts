@@ -9,7 +9,9 @@ import type {
   GAppRoleAssignment, GApplication, GDirectoryAudit, GSyncJob, GConditionalAccessPolicy, GOAuth2PermissionGrant, GOwner, GProvisioningEvent,
   GRoleAssignment, GRoleDefinition, GServicePrincipal, GSignInActivity, RawTenant,
 } from '../graph/types';
-import type { SourceAvailability } from '../types';
+import { TAKEOVER_ROLE_IDS } from '../config/roles';
+import { principalKind } from '../normalize';
+import { UNKNOWN, type RoleHolder, type SourceAvailability } from '../types';
 
 export interface Progress { step: string; done: number; total: number }
 
@@ -35,6 +37,7 @@ const NEEDS: Record<string, string> = {
   grants: 'Directory.Read.All (scope)',
   appRoleAssignments: 'Application.Read.All (scope)',
   roles: 'Directory.Read.All or RoleManagement.Read.Directory (scope) and Global Reader or Directory Readers (role)',
+  roleEligibility: 'RoleEligibilitySchedule.Read.Directory (optional scope, enable it in Settings) and Entra ID P2',
   signIns: 'AuditLog.Read.All (scope) and Reports Reader, Security Reader or Global Reader (role); sign-in activity may also need an Entra ID P1 licence',
   ca: 'Policy.Read.All (scope) and Global Reader, Security Reader or Conditional Access Administrator (role); Conditional Access needs Entra ID P1',
   provisioning: 'AuditLog.Read.All (scope) and Reports Reader or Global Reader (role)',
@@ -56,7 +59,7 @@ export async function collectTenant(
   tenantId: string,
   onProgress: (p: Progress) => void = () => {},
   now = new Date(),
-  options: { syncJobs?: boolean; customSecurityAttributes?: boolean } = {},
+  options: { syncJobs?: boolean; customSecurityAttributes?: boolean; roleEligibility?: boolean } = {},
 ): Promise<CollectResult> {
   const warnings: string[] = [];
   const step = (s: string, done = 0, total = 0) => onProgress({ step: s, done, total });
@@ -131,6 +134,23 @@ export async function collectTenant(
     ]);
   } catch (e) { warnings.push(describe(e, 'roles', 'Directory roles')); }
 
+  // 6b. Escalation paths: who holds a role that can take over apps (names resolved).
+  step('App-takeover roles');
+  let roleHolders: RoleHolder[] | null = null;
+  let roleEligibilityCollected = false;
+  if (roleDefinitions.length) {
+    try {
+      let eligible: GRoleAssignment[] = [];
+      if (options.roleEligibility) {
+        try {
+          eligible = await client.getAll<GRoleAssignment>('/v1.0/roleManagement/directory/roleEligibilityScheduleInstances?$select=id,principalId,roleDefinitionId,directoryScopeId');
+          roleEligibilityCollected = true;
+        } catch (e) { warnings.push(describe(e, 'roleEligibility', 'PIM-eligible role assignments')); }
+      }
+      roleHolders = await collectRoleHolders(client, roleDefinitions, roleAssignments, eligible);
+    } catch (e) { warnings.push(describe(e, 'roles', 'App-takeover role holders')); }
+  }
+
   // 7. Sign-in activity (beta; isolated in one function so it's easy to swap)
   step('Sign-in activity');
   let signIns: GSignInActivity[] | null = null;
@@ -189,6 +209,7 @@ export async function collectTenant(
     raw: {
       tenantId, servicePrincipals, applications, spOwners, appOwners, grants, appRoleAssignments, assignedTo,
       roleAssignments, roleDefinitions, signIns, caPolicies, provisioning, audits, syncJobs, csa,
+      roleHolders, roleEligibilityCollected,
     },
     availability: {
       signInActivity: signIns !== null,
@@ -204,3 +225,48 @@ export async function collectTenant(
 export async function collectSignInActivity(client: GraphClient, onPage?: (n: number) => void): Promise<GSignInActivity[]> {
   return client.getAll<GSignInActivity>('/beta/reports/servicePrincipalSignInActivities?$top=999', { onPage });
 }
+
+interface GDirectoryObject { id: string; '@odata.type'?: string; displayName?: string | null; userPrincipalName?: string | null; accountEnabled?: boolean | null }
+
+/**
+ * Keep only assignments of app-takeover roles and resolve each principal's name
+ * with batched GETs (a few dozen objects at most in a typical tenant).
+ */
+export async function collectRoleHolders(
+  client: GraphClient, defs: GRoleDefinition[], active: GRoleAssignment[], eligible: GRoleAssignment[],
+): Promise<RoleHolder[]> {
+  const byId = new Map(defs.map((d) => [d.id, d]));
+  const relevant = [
+    ...active.map((a) => ({ a, assignment: 'active' as const })),
+    ...eligible.map((a) => ({ a, assignment: 'eligible' as const })),
+  ].filter(({ a }) => TAKEOVER_ROLE_IDS.has(byId.get(a.roleDefinitionId)?.templateId ?? a.roleDefinitionId));
+  const ids = [...new Set(relevant.map(({ a }) => a.principalId))];
+  const resp = await client.batch<GDirectoryObject>(ids.map((id) => ({
+    id, url: `/directoryObjects/${id}?$select=id,displayName,userPrincipalName,accountEnabled`,
+  })));
+  const objects = new Map<string, GDirectoryObject>();
+  for (const [id, r] of resp) if (r.status < 400 && r.body) objects.set(id, r.body);
+  const seen = new Set<string>();
+  const out: RoleHolder[] = [];
+  for (const { a, assignment } of relevant) {
+    const def = byId.get(a.roleDefinitionId);
+    const scope = a.directoryScopeId || '/';
+    const key = `${a.principalId}|${def?.templateId ?? a.roleDefinitionId}|${scope}|${assignment}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const o = objects.get(a.principalId);
+    out.push({
+      principalId: a.principalId,
+      displayName: o?.displayName ?? o?.userPrincipalName ?? a.principalId,
+      userPrincipalName: o?.userPrincipalName ?? undefined,
+      kind: o ? principalKind(o['@odata.type']) : 'other',
+      enabled: typeof o?.accountEnabled === 'boolean' ? o.accountEnabled : UNKNOWN,
+      roleName: def?.displayName ?? a.roleDefinitionId,
+      roleTemplateId: def?.templateId ?? a.roleDefinitionId,
+      scope,
+      assignment,
+    });
+  }
+  return out;
+}
+

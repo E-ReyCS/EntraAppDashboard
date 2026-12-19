@@ -8,7 +8,7 @@ import type {
 } from '../graph/types';
 import {
   UNKNOWN, type AppRecord, type AppType, type CaCoverage, type Credential, type DirectoryRoleHeld, type Owner,
-  type PermissionGrant, type SsoMode, type Tri,
+  type PermissionGrant, type PrincipalKind, type SsoMode, type Tri,
 } from '../types';
 
 /** Template IDs of highly privileged built-in roles (used when isPrivileged isn't returned). */
@@ -46,6 +46,13 @@ export function appTypeOf(sp: Pick<GServicePrincipal, 'appOwnerOrganizationId'>,
   return 'thirdParty';
 }
 
+export function principalKind(odataType: string | undefined): PrincipalKind {
+  if (!odataType || odataType === '#microsoft.graph.user') return 'user';
+  if (odataType === '#microsoft.graph.servicePrincipal') return 'servicePrincipal';
+  if (odataType === '#microsoft.graph.group') return 'group';
+  return 'other';
+}
+
 function owner(o: GOwner): Owner {
   return {
     id: o.id,
@@ -53,6 +60,7 @@ function owner(o: GOwner): Owner {
     userPrincipalName: o.userPrincipalName ?? undefined,
     // Service principals can own apps too; accountEnabled only applies to users.
     enabled: typeof o.accountEnabled === 'boolean' ? o.accountEnabled : UNKNOWN,
+    kind: principalKind(o['@odata.type']),
   };
 }
 
