@@ -7,11 +7,13 @@ import { PageHeader } from '../../components/PageHeader';
 import { Stat } from '../../components/Stat';
 import { fmtDate } from '../../lib/dates';
 import { TIER_LABEL } from '../../lib/format';
-import { tierRank, vendorGroups, type VendorGroup } from '../../scoring';
+import { consentTimeline, tierRank, vendorGroups, type VendorGroup } from '../../scoring';
 import { useAppData } from '../../store/AppData';
 import { UNKNOWN } from '../../types';
 
-const columns: ColumnDef<VendorGroup, unknown>[] = [
+interface VendorRow extends VendorGroup { latestConsent: string | null }
+
+const columns: ColumnDef<VendorRow, unknown>[] = [
   {
     id: 'vendor', header: 'Vendor', accessorFn: (v) => v.name, enableHiding: false,
     cell: ({ row }) => (
@@ -30,7 +32,7 @@ const columns: ColumnDef<VendorGroup, unknown>[] = [
   },
   {
     id: 'tier', header: 'Highest tier', accessorFn: (v) => tierRank(v.topTier), sortDescFirst: true,
-    cell: ({ row }) => <TierBadge tier={row.original.topTier} />, meta: { csv: (v: VendorGroup) => (v.topTier ? TIER_LABEL[v.topTier] : 'None') },
+    cell: ({ row }) => <TierBadge tier={row.original.topTier} />, meta: { csv: (v: VendorRow) => (v.topTier ? TIER_LABEL[v.topTier] : 'None') },
   },
   { id: 'admin', header: 'Admin consents', accessorFn: (v) => v.adminConsents, sortDescFirst: true },
   { id: 'user', header: 'User consents', accessorFn: (v) => v.userConsents, sortDescFirst: true },
@@ -42,6 +44,10 @@ const columns: ColumnDef<VendorGroup, unknown>[] = [
     id: 'review', header: 'Last review', accessorFn: (v) => v.lastReview ?? '',
     cell: ({ row }) => (row.original.lastReview ? fmtDate(row.original.lastReview) : <UnknownBadge />),
   },
+  {
+    id: 'consent', header: 'Latest consent', accessorFn: (v) => v.latestConsent ?? '', sortDescFirst: true,
+    cell: ({ row }) => (row.original.latestConsent ? fmtDate(row.original.latestConsent) : <span className="muted" title="No consent event in the last 30 days and no dated application permission">—</span>),
+  },
   { id: 'risk', header: 'Max app risk', accessorFn: (v) => v.maxRisk, sortDescFirst: true },
   { id: 'reasons', header: 'Why priority', accessorFn: (v) => v.reasons.join('; '), cell: ({ getValue }) => <span className="block max-w-sm truncate text-xs" title={String(getValue())}>{String(getValue()) || '—'}</span> },
 ];
@@ -49,11 +55,14 @@ const columns: ColumnDef<VendorGroup, unknown>[] = [
 type View = 'priority' | 'unverified' | 'all';
 
 export function Vendors() {
-  const { apps, settings, openApp } = useAppData();
+  const { apps, settings, openApp, dataset } = useAppData();
   const [view, setView] = useState<View>('priority');
-  const groups = useMemo(() => vendorGroups(apps, settings.scoring.tiers), [apps, settings.scoring.tiers]);
+  const groups = useMemo<VendorRow[]>(
+    () => vendorGroups(apps, settings.scoring.tiers).map((g) => ({ ...g, latestConsent: consentTimeline(g.apps, dataset?.audits)[0]?.time ?? null })),
+    [apps, settings.scoring.tiers, dataset?.audits],
+  );
   const [selected, setSelected] = useState<string | null>(null);
-  const tests: Record<View, (v: VendorGroup) => boolean> = {
+  const tests: Record<View, (v: VendorRow) => boolean> = {
     priority: (v) => v.priority,
     unverified: (v) => !v.verified,
     all: () => true,
@@ -93,8 +102,41 @@ export function Vendors() {
               </li>
             ))}
           </ul>
+          <ConsentHistory apps={sel.apps} />
         </section>
       )}
     </div>
   );
 }
+
+function ConsentHistory({ apps }: { apps: VendorGroup['apps'] }) {
+  const { dataset, now } = useAppData();
+  const events = consentTimeline(apps, dataset?.audits);
+  const users = apps.flatMap((a) => a.permissions.filter((p) => p.consent === 'user').map((p) => ({ app: a.displayName, p })));
+  const since = new Date(now.getTime() - 30 * 86_400_000).toISOString();
+  return (
+    <div className="mt-4 space-y-2">
+      <h3 className="text-sm font-medium">Who consented, and when</h3>
+      {events.length === 0
+        ? <p className="text-sm muted">No consent events since {fmtDate(since)} and no dated application permissions.</p>
+        : (
+          <ul className="divide-y divide-slate-100 text-sm dark:divide-slate-800">
+            {events.map((e, i) => (
+              <li key={i} className="flex flex-wrap gap-x-3 py-1.5">
+                <span className="w-24 shrink-0 tabular-nums">{fmtDate(e.time)}</span>
+                <span className="font-medium">{e.who}</span>
+                <span className="min-w-0 flex-1 muted">{e.what === 'Consent to application' ? `consented to ${e.appName}` : `${e.what} (${e.appName})`}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      {users.length > 0 && (
+        <p className="text-sm">
+          User consent: {users.map(({ app, p }) => `${p.value} on ${app} (${p.userConsentCount ?? 1} user${(p.userConsentCount ?? 1) === 1 ? '' : 's'})`).join('; ')}.
+        </p>
+      )}
+      <p className="text-xs muted">Audit logs keep 30 days, so older consents show only through the date an application permission was granted. Delegated grants carry no date.</p>
+    </div>
+  );
+}
+

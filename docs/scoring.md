@@ -233,3 +233,23 @@ An app (not Microsoft first-party) joins the queue when it has no active owner, 
 
 Credentials that expire within the chosen window (30–365 days) are grouped under each active owner that is a person. Credentials on apps with no such owner are listed first under "(no active owner)". The .ics export holds one all-day event per credential on its expiry date, with reminders 14 days and 1 day before, and a link to the app's certificates and secrets page.
 
+
+## Workload identity Conditional Access
+
+Microsoft applies Conditional Access for workload identities only to single-tenant service principals registered in your tenant. Microsoft apps, apps from other tenants, multi-tenant apps and apps with no app-only sign-in (no client credential, no application permission) are listed as out of scope with the reason.
+
+Each in-scope app gets one status, from the best policy that applies to it. Disabled policies are ignored.
+
+| Status | Meaning |
+| --- | --- |
+| Covered | Included by an enabled policy (directly or through "all service principals") and not excluded |
+| Report-only | Only report-only policies include it |
+| Excluded | Every policy that includes it also excludes it |
+| Attribute filter (not evaluated) | Only reached through a custom security attribute filter, which the dashboard can't evaluate |
+| Not covered | No policy includes it |
+
+An app is a privileged gap when it isn't covered and holds a High or Critical application permission or a directory role.
+
+## Vendor consent timeline
+
+For each vendor, the timeline merges successful consent, permission grant and app role assignment audit events that target one of its apps (as far back as the audit log goes, 30 days at most) with the creation date of each application permission grant, which goes back further. Delegated grants have no creation date in Graph, so older delegated consents show without a date.

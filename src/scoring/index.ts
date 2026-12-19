@@ -27,3 +27,5 @@ export * from './views';
 export * from './sections';
 export * from './cleanup';
 export * from './expiry';
+export * from './workloadCa';
+export * from './vendorConsent';

@@ -16,6 +16,7 @@ import { Reports } from '../sections/reports/Reports';
 import { Drift } from '../sections/drift/Drift';
 import { EscalationPaths } from '../sections/escalation/EscalationPaths';
 import { IncidentResponse } from '../sections/incident/IncidentResponse';
+import { WorkloadCaGaps } from '../sections/workloadCa/WorkloadCaGaps';
 import { AgentBlastRadius } from '../sections/agents/AgentBlastRadius';
 
 export function App() {
@@ -36,6 +37,7 @@ export function App() {
             <Route path="provisioning" element={<Provisioning />} />
             <Route path="vendors" element={<Vendors />} />
             <Route path="modernization" element={<Modernization />} />
+            <Route path="workload-ca" element={<WorkloadCaGaps />} />
             <Route path="agents" element={<AgentBlastRadius />} />
             <Route path="settings" element={<SettingsPage />} />
             <Route path="incident" element={<IncidentResponse />} />
