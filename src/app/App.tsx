@@ -14,6 +14,7 @@ import { Vendors } from '../sections/vendors/Vendors';
 import { Modernization } from '../sections/modernization/Modernization';
 import { Reports } from '../sections/reports/Reports';
 import { Drift } from '../sections/drift/Drift';
+import { EscalationPaths } from '../sections/escalation/EscalationPaths';
 import { AgentBlastRadius } from '../sections/agents/AgentBlastRadius';
 
 export function App() {
@@ -26,6 +27,7 @@ export function App() {
             <Route path="drift" element={<Drift />} />
             <Route path="inventory" element={<Inventory />} />
             <Route path="permissions" element={<Permissions />} />
+            <Route path="escalation" element={<EscalationPaths />} />
             <Route path="credentials" element={<Credentials />} />
             <Route path="stale" element={<Stale />} />
             <Route path="ownership" element={<Ownership />} />

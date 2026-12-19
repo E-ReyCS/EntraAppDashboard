@@ -18,6 +18,7 @@ The Entra App Governance Dashboard is a static, browser-only app. Its security m
 ## Recommendations for operators
 
 - Register the app as a **Single-page application** with only the documented delegated permissions, and grant admin consent only for those.
+- The Escalation Paths page reads role assignments and resolves the names of admins holding app-takeover roles (`/directoryObjects/{id}`, GET only). PIM-eligible assignments need the optional `RoleEligibilitySchedule.Read.Directory` scope.
 - Sign in with a least-privileged account. **Global Reader** is enough for everything except custom security attributes (which need **Attribute Assignment Reader**).
 - Consider requiring user assignment on the enterprise app, so that only the governance team can sign in to it.
 - Exported reports contain tenant data. Store and share them the same way you'd treat any other directory export.

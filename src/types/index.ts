@@ -16,6 +16,7 @@ export type SsoMode = 'saml' | 'oidc' | 'password' | 'linked' | 'notSupported' |
 export type SectionId =
   | 'overview'
   | 'drift'
+  | 'escalation'
   | 'inventory'
   | 'permissions'
   | 'credentials'
@@ -35,6 +36,24 @@ export interface Owner {
   userPrincipalName?: string;
   enabled: Tri;
   deleted?: boolean;
+  /** What kind of object owns the app. Missing = user (older data, demo). */
+  kind?: PrincipalKind;
+}
+
+export type PrincipalKind = 'user' | 'servicePrincipal' | 'group' | 'other';
+
+/** Someone holding a directory role that can take over apps (see config/roles.ts). */
+export interface RoleHolder {
+  principalId: string;
+  displayName: string;
+  userPrincipalName?: string;
+  kind: PrincipalKind;
+  enabled: Tri;
+  roleName: string;
+  roleTemplateId: string;
+  /** "/" = tenant-wide, otherwise "/<object id>" of the app or service principal in scope. */
+  scope: string;
+  assignment: 'active' | 'eligible';
 }
 
 export interface Credential {
@@ -162,6 +181,10 @@ export interface Dataset {
   provisioningEvents?: ProvisioningEventRec[] | null;
   /** Raw custom security attribute values per app (optional feature). */
   csa?: { appId: string; customSecurityAttributes?: Record<string, Record<string, unknown> | null> | null }[];
+  /** Holders of app-takeover roles (escalation paths). undefined/null = not collected. */
+  roleHolders?: RoleHolder[] | null;
+  /** Whether PIM-eligible assignments were included in roleHolders. */
+  roleEligibilityCollected?: boolean;
   /** Agent blast radius. undefined/null = not collected (feature off or failed). */
   agents?: AgentDataset | null;
 }

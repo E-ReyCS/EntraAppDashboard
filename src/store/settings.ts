@@ -7,7 +7,7 @@ export interface Settings {
   tenantId: string;
   hideMicrosoft: boolean;
   theme: 'light' | 'dark' | 'system';
-  features: { provisioningJobs: boolean; customSecurityAttributes: boolean };
+  features: { provisioningJobs: boolean; customSecurityAttributes: boolean; roleEligibility: boolean };
   /** Agent blast radius sources. Off by default: each source adds a delegated scope. */
   agents: AgentSources;
   scoring: ScoringConfig;
@@ -27,7 +27,7 @@ export function defaultSettings(): Settings {
     tenantId: import.meta.env.VITE_TENANT_ID ?? '',
     hideMicrosoft: true,
     theme: 'system',
-    features: { provisioningJobs: false, customSecurityAttributes: false },
+    features: { provisioningJobs: false, customSecurityAttributes: false, roleEligibility: false },
     agents: { enabled: false, copilotStudio: true, foundry: true, azure: true },
     scoring: structuredClone(DEFAULT_SCORING),
     csa: { ...EMPTY_CSA_MAPPING },

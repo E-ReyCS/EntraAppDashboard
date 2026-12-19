@@ -1,5 +1,9 @@
 import { ExternalLink, X } from 'lucide-react';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { findEscalationPaths } from '../escalation/paths';
+import { BAND_CLASS, BAND_LABEL } from '../lib/format';
+import { PathView } from '../sections/escalation/PathView';
 import { daysUntil, fmtDate } from '../lib/dates';
 import { APP_TYPE_LABEL, ssoLabel, textOrUnknown, triLabel } from '../lib/format';
 import { portal } from '../lib/portal';
@@ -10,8 +14,13 @@ import { Badge, BandBadge, TierBadge, TypeBadge } from './Badge';
 import { MetadataEditor } from './MetadataEditor';
 
 export function AppDrawer() {
-  const { allApps, selectedAppId, openApp, now, settings } = useAppData();
+  const { allApps, selectedAppId, openApp, now, settings, dataset } = useAppData();
   const app = allApps.find((a) => a.appId === selectedAppId);
+  const escalation = useMemo(
+    () => (selectedAppId ? findEscalationPaths(allApps, dataset?.roleHolders, settings.scoring.tiers) : null),
+    [selectedAppId, allApps, dataset?.roleHolders, settings.scoring.tiers],
+  );
+  const takeover = escalation?.targets.find((t) => t.app.appId === selectedAppId);
   const closeRef = useRef<HTMLButtonElement>(null);
 
   const panelRef = useRef<HTMLDivElement>(null);
@@ -126,6 +135,23 @@ export function AppDrawer() {
               </ul>
             )}
           </Section>
+
+          {takeover && (
+            <Section title={`Takeover paths (${takeover.paths.length})`}>
+              <p className="mb-2 text-sm muted">This is a Tier-0 app. Anyone below can add a credential to it and act as it, as can tenant-wide admins.</p>
+              {takeover.findings.length > 0 && (
+                <ul className="mb-2 space-y-1">
+                  {takeover.findings.map((f, i) => <li key={i} className="flex items-center gap-2"><Badge className={BAND_CLASS[f.severity]}>{BAND_LABEL[f.severity]}</Badge>{f.text}</li>)}
+                </ul>
+              )}
+              <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+                {takeover.paths.slice(0, 5).map((p) => <li key={p.id} className="py-1.5"><PathView path={p} /></li>)}
+              </ul>
+              <Link to="/escalation" className="mt-1 inline-block text-xs text-blue-600 hover:underline dark:text-blue-400" onClick={() => openApp(null)}>
+                {takeover.paths.length > 5 ? `See all ${takeover.paths.length} paths` : 'See escalation paths'}
+              </Link>
+            </Section>
+          )}
 
           <Section title="Owners">
             <div className="grid grid-cols-2 gap-4">

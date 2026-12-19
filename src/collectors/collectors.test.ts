@@ -84,3 +84,35 @@ describe('collectTenant', () => {
     expect(apps.find((x) => x.appId === 'app-a')!.lastSignIn).toBe('unknown');
   });
 });
+
+describe('collectRoleHolders', () => {
+  it('keeps only app-takeover roles and resolves names with batched GETs', async () => {
+    const posts: string[] = [];
+    const fetchImpl = (async (input: string, init?: RequestInit) => {
+      const { requests } = JSON.parse(String(init?.body)) as { requests: { id: string; url: string; method: string }[] };
+      posts.push(...requests.map((r) => `${r.method} ${r.url}`));
+      return json(200, { responses: requests.map((r) => (r.id === 'u-gone'
+        ? { id: r.id, status: 404, body: { error: { code: 'NotFound' } } }
+        : { id: r.id, status: 200, body: { id: r.id, '@odata.type': r.id === 'g1' ? '#microsoft.graph.group' : '#microsoft.graph.user', displayName: `Name ${r.id}`, accountEnabled: true } })) });
+    }) as typeof fetch;
+    const client = new GraphClient({ getToken: async () => 't', fetchImpl, sleep: async () => {} });
+    const { collectRoleHolders } = await import('./index');
+    const defs = [
+      { id: 'd-ga', displayName: 'Global Administrator', templateId: '62e90394-69f5-4237-9190-012177145e10' },
+      { id: 'd-cloud', displayName: 'Cloud Application Administrator', templateId: '158c047a-c907-4556-b7ef-446551a6b5f7' },
+      { id: 'd-user', displayName: 'User Administrator', templateId: 'fe930be7-5e62-47db-91af-98c3a49a38b1' },
+    ];
+    const holders = await collectRoleHolders(client, defs, [
+      { id: '1', principalId: 'u1', roleDefinitionId: 'd-ga', directoryScopeId: '/' },
+      { id: '2', principalId: 'u2', roleDefinitionId: 'd-user', directoryScopeId: '/' },
+      { id: '3', principalId: 'g1', roleDefinitionId: 'd-cloud', directoryScopeId: '/obj-x' },
+      { id: '4', principalId: 'u1', roleDefinitionId: 'd-ga', directoryScopeId: '/' },
+    ], [{ id: '5', principalId: 'u-gone', roleDefinitionId: 'd-cloud' }]);
+    expect(posts.every((p) => p.startsWith('GET /directoryObjects/'))).toBe(true);
+    expect(holders.map((h) => [h.principalId, h.roleName, h.scope, h.assignment, h.kind])).toEqual([
+      ['u1', 'Global Administrator', '/', 'active', 'user'],
+      ['g1', 'Cloud Application Administrator', '/obj-x', 'active', 'group'],
+      ['u-gone', 'Cloud Application Administrator', '/', 'eligible', 'other'],
+    ]);
+  });
+});

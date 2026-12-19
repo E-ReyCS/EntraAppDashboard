@@ -12,6 +12,7 @@ import {
   type PermissionGrant,
 } from '../types';
 import { demoAgents } from './agents';
+import { demoEscalation } from './escalation';
 import { demoEvents } from './events';
 import { createRng, type Rng } from './rng';
 
@@ -358,7 +359,7 @@ function makeApp(rng: Rng, arch: Archetype, now: Date, i: number, uniqueName: (f
 }
 
 export function demoDataset(now = new Date()): Dataset {
-  const apps = generateDemoApps(20261217, now);
+  const { apps, roleHolders } = demoEscalation(generateDemoApps(20261217, now));
   const events = demoEvents(apps, now);
   return {
     source: 'demo',
@@ -368,6 +369,8 @@ export function demoDataset(now = new Date()): Dataset {
     warnings: [],
     audits: events.audits,
     provisioningEvents: events.provisioning,
+    roleHolders,
+    roleEligibilityCollected: true,
     agents: demoAgents(now),
   };
 }

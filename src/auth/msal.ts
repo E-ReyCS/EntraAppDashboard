@@ -13,7 +13,7 @@ import { AGENT_API_SCOPES, BASE_SCOPES, OPTIONAL_SCOPES, type AgentApi } from '.
 export interface AuthConfig {
   clientId: string;
   tenantId: string;
-  features: { provisioningJobs: boolean; customSecurityAttributes: boolean };
+  features: { provisioningJobs: boolean; customSecurityAttributes: boolean; roleEligibility?: boolean };
   /** Agent blast radius sources (each adds a delegated scope). */
   agents?: AgentSources;
 }
@@ -53,6 +53,7 @@ export function scopesFor(cfg: AuthConfig): string[] {
   const s: string[] = [...BASE_SCOPES];
   if (cfg.features.provisioningJobs) s.push(OPTIONAL_SCOPES.provisioningJobs);
   if (cfg.features.customSecurityAttributes) s.push(OPTIONAL_SCOPES.customSecurityAttributes);
+  if (cfg.features.roleEligibility) s.push(OPTIONAL_SCOPES.roleEligibility);
   if (cfg.agents?.enabled) s.push(OPTIONAL_SCOPES.agentIdentities);
   return s.map((x) => `https://graph.microsoft.com/${x}`);
 }
