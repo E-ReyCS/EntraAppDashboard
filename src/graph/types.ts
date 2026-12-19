@@ -76,6 +76,7 @@ export interface GAppRoleAssignment {
   principalType?: string;
   resourceId: string;
   resourceDisplayName?: string | null;
+  createdDateTime?: string | null;
 }
 
 export interface GRoleAssignment { id: string; principalId: string; roleDefinitionId: string; directoryScopeId?: string }
@@ -94,6 +95,10 @@ export interface GConditionalAccessPolicy {
   state: 'enabled' | 'disabled' | 'enabledForReportingButNotEnforced';
   conditions?: {
     applications?: { includeApplications?: string[]; excludeApplications?: string[] } | null;
+    /** Workload identity policies target service principals here. */
+    clientApplications?: { includeServicePrincipals?: string[]; excludeServicePrincipals?: string[]; servicePrincipalFilter?: { mode?: string; rule?: string } | null } | null;
+    locations?: { includeLocations?: string[]; excludeLocations?: string[] } | null;
+    servicePrincipalRiskLevels?: string[];
   } | null;
   grantControls?: {
     builtInControls?: string[];

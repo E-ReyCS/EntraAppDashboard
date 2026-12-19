@@ -1,5 +1,5 @@
 import {
-  AlertTriangle, Bot, GitCompare, Route as RouteIcon, Siren, Boxes, Building2, Clock, FileBarChart, Gauge, KeyRound, LayoutGrid, LogIn, RefreshCcw,
+  AlertTriangle, Bot, Cpu, GitCompare, Route as RouteIcon, Siren, Boxes, Building2, Clock, FileBarChart, Gauge, KeyRound, LayoutGrid, LogIn, RefreshCcw,
   Rocket, Settings as SettingsIcon, Users,
   type LucideIcon,
 } from 'lucide-react';
@@ -20,6 +20,7 @@ export const NAV: NavItem[] = [
   { id: 'escalation', path: '/escalation', label: 'Escalation Paths', icon: RouteIcon },
   { id: 'credentials', path: '/credentials', label: 'Credentials', icon: KeyRound },
   { id: 'sso', path: '/sso', label: 'SSO Health', icon: LogIn },
+  { id: 'workloadCa', path: '/workload-ca', label: 'Workload Identity CA', icon: Cpu },
   { id: 'agents', path: '/agents', label: 'AI Agents: Blast Radius', icon: Bot },
   { id: 'provisioning', path: '/provisioning', label: 'Provisioning (SCIM)', icon: RefreshCcw },
   { id: 'stale', path: '/stale', label: 'Stale Apps & Cleanup', icon: Clock },

@@ -10,7 +10,7 @@ import { callersSummary, reachSummary } from '../agents/summary';
 import { collectTenant, type Progress } from '../collectors';
 import { demoDataset } from '../demo/generate';
 import { GraphClient, GraphError } from '../graph/client';
-import { normalizeTenant } from '../normalize';
+import { normalizeTenant, workloadPolicies } from '../normalize';
 import { normalizeAudits, normalizeProvisioning } from '../normalize/events';
 import { postureScore, scoreApps, type PostureResult } from '../scoring';
 import { csaMetadata } from '../metadata/csa';
@@ -162,6 +162,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         provisioningEvents: res.raw.provisioning ? normalizeProvisioning(res.raw.provisioning) : null,
         csa: res.raw.csa,
         roleHolders: res.raw.roleHolders ?? null,
+        workloadPolicies: workloadPolicies(res.raw.caPolicies),
         roleEligibilityCollected: res.raw.roleEligibilityCollected,
         agents: agentData,
       });

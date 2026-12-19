@@ -14,6 +14,7 @@ import {
 import { demoAgents } from './agents';
 import { demoEscalation } from './escalation';
 import { demoEvents } from './events';
+import { demoConsentsAndCa } from './workload';
 import { createRng, type Rng } from './rng';
 
 /**
@@ -359,15 +360,19 @@ function makeApp(rng: Rng, arch: Archetype, now: Date, i: number, uniqueName: (f
 }
 
 export function demoDataset(now = new Date()): Dataset {
-  const { apps, roleHolders } = demoEscalation(generateDemoApps(20261217, now));
-  const events = demoEvents(apps, now);
+  const esc = demoEscalation(generateDemoApps(20261217, now));
+  const roleHolders = esc.roleHolders;
+  const events = demoEvents(esc.apps, now);
+  const extra = demoConsentsAndCa(esc.apps, now);
+  const apps = extra.apps;
   return {
     source: 'demo',
     asOf: now.toISOString(),
     apps,
     availability: { signInActivity: true, conditionalAccess: true, provisioning: true, metadata: true },
     warnings: [],
-    audits: events.audits,
+    audits: [...events.audits, ...extra.audits].sort((a, b) => b.time.localeCompare(a.time)),
+    workloadPolicies: extra.workloadPolicies,
     provisioningEvents: events.provisioning,
     roleHolders,
     roleEligibilityCollected: true,

@@ -18,6 +18,7 @@ export type SectionId =
   | 'drift'
   | 'escalation'
   | 'incident'
+  | 'workloadCa'
   | 'inventory'
   | 'permissions'
   | 'credentials'
@@ -78,6 +79,8 @@ export interface PermissionGrant {
   consent: 'admin' | 'user';
   /** Number of users who consented, for user-consent delegated grants. */
   userConsentCount?: number;
+  /** When an application permission was granted (app role assignment date). Delegated grants carry no date. */
+  grantedAt?: string;
 }
 
 export interface DirectoryRoleHeld {
@@ -182,12 +185,27 @@ export interface Dataset {
   provisioningEvents?: ProvisioningEventRec[] | null;
   /** Raw custom security attribute values per app (optional feature). */
   csa?: { appId: string; customSecurityAttributes?: Record<string, Record<string, unknown> | null> | null }[];
+  /** Conditional Access policies that target workload identities. null = CA unavailable. */
+  workloadPolicies?: WorkloadPolicy[] | null;
   /** Holders of app-takeover roles (escalation paths). undefined/null = not collected. */
   roleHolders?: RoleHolder[] | null;
   /** Whether PIM-eligible assignments were included in roleHolders. */
   roleEligibilityCollected?: boolean;
   /** Agent blast radius. undefined/null = not collected (feature off or failed). */
   agents?: AgentDataset | null;
+}
+
+export interface WorkloadPolicy {
+  id: string;
+  name: string;
+  state: 'enabled' | 'disabled' | 'reportOnly';
+  /** Service principal object IDs, or "ServicePrincipalsInMyTenant". */
+  include: string[];
+  exclude: string[];
+  /** Has a custom security attribute filter, which the dashboard can't evaluate. */
+  hasFilter: boolean;
+  controls: string[];
+  conditions: string[];
 }
 
 export type AuditKind = 'newApp' | 'consent' | 'owner' | 'credential' | 'other';

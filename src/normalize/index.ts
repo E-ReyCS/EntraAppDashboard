@@ -8,7 +8,7 @@ import type {
 } from '../graph/types';
 import {
   UNKNOWN, type AppRecord, type AppType, type CaCoverage, type Credential, type DirectoryRoleHeld, type Owner,
-  type PermissionGrant, type PrincipalKind, type SsoMode, type Tri,
+  type PermissionGrant, type PrincipalKind, type SsoMode, type Tri, type WorkloadPolicy,
 } from '../types';
 
 /** Template IDs of highly privileged built-in roles (used when isPrivileged isn't returned). */
@@ -218,6 +218,7 @@ export function normalizeTenant(raw: RawTenant): { apps: AppRecord[]; warnings: 
         resourceName: res?.displayName ?? a.resourceDisplayName ?? 'Unknown resource',
         value: role?.value ?? role?.displayName ?? a.appRoleId,
         type: 'application', consent: 'admin',
+        ...(a.createdDateTime ? { grantedAt: a.createdDateTime } : {}),
       };
     });
     const delegatedPerms = delegated.get(sp.id) ?? [];
@@ -297,3 +298,27 @@ export function normalizeTenant(raw: RawTenant): { apps: AppRecord[]; warnings: 
   if (capped) warnings.push(`${capped} apps have more than 999 user/group assignments; their counts show 999.`);
   return { apps, warnings };
 }
+
+/** CA policies that target workload identities (clientApplications), in a shape the scoring can use. */
+export function workloadPolicies(policies: GConditionalAccessPolicy[] | null): WorkloadPolicy[] | null {
+  if (!policies) return null;
+  return policies.flatMap((p) => {
+    const ca = p.conditions?.clientApplications;
+    const include = ca?.includeServicePrincipals ?? [];
+    if (!include.length) return [];
+    const conditions: string[] = [];
+    if (p.conditions?.locations?.includeLocations?.length) conditions.push('Locations');
+    if (p.conditions?.servicePrincipalRiskLevels?.length) conditions.push(`Risk: ${p.conditions.servicePrincipalRiskLevels.join(', ')}`);
+    return [{
+      id: p.id,
+      name: p.displayName,
+      state: p.state === 'enabled' ? 'enabled' : p.state === 'disabled' ? 'disabled' : 'reportOnly',
+      include,
+      exclude: ca?.excludeServicePrincipals ?? [],
+      hasFilter: !!ca?.servicePrincipalFilter?.rule,
+      controls: p.grantControls?.builtInControls ?? [],
+      conditions,
+    } satisfies WorkloadPolicy];
+  });
+}
+
